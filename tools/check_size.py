@@ -25,10 +25,16 @@ def main(path: Path) -> int:
     if not path.exists():
         print(f"{path}: path does not exist")
         return 2
-    files = path.rglob("*.py") if path.is_dir() else (path,)
+    if path.is_dir():
+        files = (
+            file for file in path.rglob("*.py")
+            if not SKIP.intersection(file.relative_to(path).parent.parts)
+        )
+    else:
+        files = (path,)
     failed = False
     for file in files:
-        if file.suffix != ".py" or not file.is_file() or SKIP.intersection(file.parts):
+        if file.suffix != ".py" or not file.is_file():
             continue
         for issue in problems(file):
             print(issue)

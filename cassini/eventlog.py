@@ -59,6 +59,7 @@ class EventLog:
             raise EventLogError("event data must be a dict")
         try:
             payload = json.dumps(data, allow_nan=False)
+            stored_data = json.loads(payload)
         except (TypeError, ValueError, RecursionError) as exc:
             raise EventLogError("event data must be JSON-serializable") from exc
         ts = self._clock().isoformat()
@@ -72,7 +73,7 @@ class EventLog:
                 """,
                 (task_id, ts, kind, payload, task_id),
             ).fetchall()
-        return Event(event_id, task_id, seq, ts, kind, data)
+        return Event(event_id, task_id, seq, ts, kind, stored_data)
 
     def replay(self, task_id: str) -> list[Event]:
         rows = self._connection().execute(
@@ -89,8 +90,9 @@ class EventLog:
         return [task_id for (task_id,) in rows]
 
     def close(self) -> None:
-        self._connection().close()
-        self._db = None
+        if self._db is not None:
+            self._db.close()
+            self._db = None
 
     def __enter__(self) -> "EventLog":
         self._connection()

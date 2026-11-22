@@ -46,8 +46,10 @@ class Config:
 
 
 def _provider(name: str, settings: object) -> ProviderConfig:
-    if not isinstance(settings, dict) or "api_key" in settings:
-        raise ConfigError(f"{name}: expected a provider table without an api_key")
+    if not isinstance(settings, dict):
+        raise ConfigError(f"{name}: expected a provider table")
+    if settings.keys() - {"base_url", "api_key_env", "paid", "rpm", "tpm"}:
+        raise ConfigError(f"{name}: unknown provider setting")
     base_url = settings.get("base_url")
     key_env = settings.get("api_key_env")
     if not isinstance(base_url, str) or not isinstance(key_env, str) or not key_env.strip():
@@ -94,6 +96,8 @@ def load_config(path: str | Path, env: Mapping[str, str] | None = None) -> Confi
             document = tomllib.load(source)
     except (OSError, ValueError) as exc:
         raise ConfigError(f"{path}: unable to read TOML config") from exc
+    if document.keys() - {"providers", "roles"}:
+        raise ConfigError("unknown top-level setting")
     settings = document.get("providers")
     if not isinstance(settings, dict) or not settings:
         raise ConfigError("expected a non-empty providers table")
