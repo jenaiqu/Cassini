@@ -11,10 +11,10 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 | T01 | Repo scaffold                 | DONE    | agent     | package imports, pytest runs, .gitignore and .env.example exist, size check works |
 | T02 | Config loader                 | DONE    | agent     | roles map to ordered providers and models; keys read from env vars only   |
 | T03 | Event log                     | DONE    | agent     | append-only SQLite log; typed events; full replay of a task from the log  |
-| T04 | Usage ledger                  | WAITING | agent     | every model call recorded; totals queryable by provider and day           |
-| T05 | Rate limiter                  | WAITING | agent     | enforces requests and tokens per minute per provider; clock is injectable |
-| T06 | OpenAI-compatible provider    | WAITING | agent     | one adapter works for any compatible base URL; transport is mockable      |
-| T07 | Gateway routing and fallback  | WAITING | agent     | role resolves to a provider; fails over on error or rate-limit response   |
+| T04 | Usage ledger                  | READY   | agent     | every model call recorded; totals queryable by provider and day           |
+| T05 | Rate limiter                  | READY   | agent     | enforces requests and tokens per minute per provider; clock is injectable |
+| T06 | OpenAI-compatible provider    | READY   | agent     | one adapter works for any compatible base URL; transport is mockable      |
+| T07 | Gateway routing and fallback  | READY   | agent     | role resolves to a provider; fails over on error or rate-limit response   |
 | T08 | Permission broker             | DONE    | architect | four modes enforced in code; hard limits cannot be bypassed               |
 | T09 | Spend guard                   | DONE    | architect | paid providers blocked unless the owner has authorized them               |
 | T10 | Hardening (4 small fixes)     | DONE    | agent     | size-check skips, strict config keys, idempotent close, copied event data |
