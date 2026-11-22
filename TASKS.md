@@ -17,6 +17,7 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 | T07 | Gateway routing and fallback  | WAITING | agent     | role resolves to a provider; fails over on error or rate-limit response   |
 | T08 | Permission broker             | DONE    | architect | four modes enforced in code; hard limits cannot be bypassed               |
 | T09 | Spend guard                   | DONE    | architect | paid providers blocked unless the owner has authorized them               |
+| T10 | Hardening (4 small fixes)     | READY   | agent     | size-check skips, strict config keys, idempotent close, copied event data |
 
 Task specs live in `specs/T<id>.md`, tests in `tests/test_T<id>.py`.
 Frozen contracts live in `cassini/contracts.py`. `tests/test_contracts.py` must always stay green.
