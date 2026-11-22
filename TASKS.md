@@ -8,9 +8,9 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 
 | ID  | Task                          | Status  | Owner     | Done when                                                                 |
 |-----|-------------------------------|---------|-----------|---------------------------------------------------------------------------|
-| T01 | Repo scaffold                 | READY   | agent     | package imports, pytest runs, .gitignore and .env.example exist, size check works |
-| T02 | Config loader                 | READY   | agent     | roles map to ordered providers and models; keys read from env vars only   |
-| T03 | Event log                     | READY   | agent     | append-only SQLite log; typed events; full replay of a task from the log  |
+| T01 | Repo scaffold                 | DONE    | agent     | package imports, pytest runs, .gitignore and .env.example exist, size check works |
+| T02 | Config loader                 | DONE    | agent     | roles map to ordered providers and models; keys read from env vars only   |
+| T03 | Event log                     | DONE    | agent     | append-only SQLite log; typed events; full replay of a task from the log  |
 | T04 | Usage ledger                  | WAITING | agent     | every model call recorded; totals queryable by provider and day           |
 | T05 | Rate limiter                  | WAITING | agent     | enforces requests and tokens per minute per provider; clock is injectable |
 | T06 | OpenAI-compatible provider    | WAITING | agent     | one adapter works for any compatible base URL; transport is mockable      |
