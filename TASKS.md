@@ -1,0 +1,22 @@
+# Cassini task queue (milestone M0: foundations)
+
+Statuses: WAITING (tests not written yet), READY, DONE, BLOCKED.
+Only the architect moves a task from WAITING to READY, by adding its spec and tests.
+The agent works READY tasks in order and may set DONE or BLOCKED.
+
+Owner "architect" means Claude writes the code. The agent must not touch those tasks.
+
+| ID  | Task                          | Status  | Owner     | Done when                                                                 |
+|-----|-------------------------------|---------|-----------|---------------------------------------------------------------------------|
+| T01 | Repo scaffold                 | READY   | agent     | package imports, pytest runs, .gitignore and .env.example exist, size check works |
+| T02 | Config loader                 | READY   | agent     | roles map to ordered providers and models; keys read from env vars only   |
+| T03 | Event log                     | READY   | agent     | append-only SQLite log; typed events; full replay of a task from the log  |
+| T04 | Usage ledger                  | WAITING | agent     | every model call recorded; totals queryable by provider and day           |
+| T05 | Rate limiter                  | WAITING | agent     | enforces requests and tokens per minute per provider; clock is injectable |
+| T06 | OpenAI-compatible provider    | WAITING | agent     | one adapter works for any compatible base URL; transport is mockable      |
+| T07 | Gateway routing and fallback  | WAITING | agent     | role resolves to a provider; fails over on error or rate-limit response   |
+| T08 | Permission broker             | DONE    | architect | four modes enforced in code; hard limits cannot be bypassed               |
+| T09 | Spend guard                   | DONE    | architect | paid providers blocked unless the owner has authorized them               |
+
+Task specs live in `specs/T<id>.md`, tests in `tests/test_T<id>.py`.
+Frozen contracts live in `cassini/contracts.py`. `tests/test_contracts.py` must always stay green.
