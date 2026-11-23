@@ -1,3 +1,4 @@
+import math
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -69,8 +70,13 @@ class UsageLedger:
         db = self._connection()
         if not provider or not model or not role:
             raise LedgerError("provider, model, and role are required")
-        if usage.prompt_tokens < 0 or usage.completion_tokens < 0 or cost_usd < 0:
-            raise LedgerError("token counts and cost must be nonnegative")
+        if any(
+            type(count) is not int or count < 0
+            for count in (usage.prompt_tokens, usage.completion_tokens)
+        ):
+            raise LedgerError("token counts must be nonnegative integers")
+        if type(cost_usd) not in (int, float) or cost_usd < 0 or not math.isfinite(cost_usd):
+            raise LedgerError("cost must be a finite nonnegative number")
         now = self._clock()
         day = now.astimezone(timezone.utc).date().isoformat()
         with db:

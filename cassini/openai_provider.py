@@ -23,6 +23,10 @@ def urllib_transport(
             return error.code, error.read()
 
 
+def _token_count(value: object) -> int:
+    return value if type(value) is int and value >= 0 else 0
+
+
 class OpenAICompatProvider:
     def __init__(
         self, name: str, base_url: str, api_key: str,
@@ -67,8 +71,9 @@ class OpenAICompatProvider:
             status, body = self._transport(
                 self._url, headers, json.dumps(payload).encode("utf-8"), self._timeout
             )
-        except OSError:
-            message = "provider transport failed".replace(self._api_key, "[redacted]")
+        except OSError as exc:
+            message = f"provider transport failed: {type(exc).__name__}"
+            message = message.replace(self._api_key, "[redacted]")
             raise ProviderError(message, retryable=True) from None
         if status == 429:
             raise RateLimitError(self._error_message(status, body))
@@ -85,8 +90,13 @@ class OpenAICompatProvider:
             text = document["choices"][0]["message"]["content"]
             if not isinstance(text, str):
                 raise ValueError("content must be a string")
-            counts = document.get("usage", {})
-            usage = Usage(counts.get("prompt_tokens", 0), counts.get("completion_tokens", 0))
-        except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        except (IndexError, KeyError, TypeError, ValueError):
             raise ProviderError(self._error_message(200, body), retryable=True, status=200) from None
+        counts = document.get("usage")
+        if not isinstance(counts, dict):
+            counts = {}
+        usage = Usage(
+            _token_count(counts.get("prompt_tokens")),
+            _token_count(counts.get("completion_tokens")),
+        )
         return ModelResponse(text, usage, self.name, model)
