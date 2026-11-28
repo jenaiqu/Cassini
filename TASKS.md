@@ -19,8 +19,8 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 | T09 | Spend guard                   | DONE    | architect | paid providers blocked unless the owner has authorized them               |
 | T10 | Hardening (4 small fixes)     | DONE    | agent     | size-check skips, strict config keys, idempotent close, copied event data |
 | T11 | Hardening round 2             | DONE    | agent     | tolerant usage parsing, pinned no-redirect, clearer transport errors, strict ledger inputs |
-| T12 | Provider adapter hardening + smoke probe | READY   | agent     | finish_reason and Retry-After carried; keyless local providers; tools/smoke.py probes one target |
-| T13 | Gateway, limiter and ledger hardening    | READY   | agent     | auth/model errors fail over; cooldowns; bookkeeping never loses a reply; ledger WAL + versioned |
+| T12 | Provider adapter hardening + smoke probe | DONE    | agent     | finish_reason and Retry-After carried; keyless local providers; tools/smoke.py probes one target |
+| T13 | Gateway, limiter and ledger hardening    | BLOCKED | agent     | auth/model errors fail over; cooldowns; bookkeeping never loses a reply; ledger WAL + versioned |
 | T14 | Local providers in config                | WAITING | architect | config can describe keyless local servers (needs config.py to write the spec)                |
 
 Task specs live in `specs/T<id>.md`, tests in `tests/test_T<id>.py`.
