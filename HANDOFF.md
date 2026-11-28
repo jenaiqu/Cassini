@@ -1,38 +1,33 @@
 ## Done
 
-- Contracts v2 baseline: `91d3f41`.
-- T12 Provider adapter hardening + smoke probe: `54582e3`.
+- T12 Provider adapter hardening + smoke probe (`54582e3`).
   Started 2026-11-28 15:49:15 CST and ended 2026-11-28 15:49:29 CST.
+- T13 Gateway, limiter and ledger hardening (`cb92eba`).
+  Started 2026-11-28 15:51:15 CST and ended 2026-11-28 15:52:11 CST.
 
 ## Blocked
 
-T13. Reviewed and blocked at 2026-11-28 15:49:42 CST. The spec requires stopping when existing tests contradict the new behavior.
-No T13 implementation changes were made.
+None.
 
 ## Test result
 
 ```text
-242 passed in 5.86s
 275 passed in 7.41s
+318 passed in 7.51s
 ```
 
-The first run verified contracts v2 against the existing suite. The second ran
-T12 and every completed task. Ruff and both size checks passed. The smoke
-command's help ran successfully.
+Ruff and the Cassini size checker passed. The T12 smoke CLI entry point was
+checked with `--help`. No live provider was called.
 
 ## Deviations
 
-The smoke CLI reads `cassini.toml` from the current directory because the spec
-leaves the config filename open. It probes all configured roles by default.
-No live provider was called.
+Following the owner's request to resolve the previously reported test conflicts,
+updated two T07 expectations. A 400 now exercises immediate abort, with the
+supplied T13 tests covering 401 and 403 failover. The 429 test now checks the
+default 30-second retry wait. T13 specs and tests were preserved.
+The smoke CLI uses `cassini.toml` in the current directory and defaults to all
+configured roles.
 
 ## Questions for the architect
 
-- `tests/test_T07.py::test_non_retryable_error_is_raised_without_failover`
-  expects a 401 to raise immediately and for the next target to remain untouched.
-  T13 requires failover with reason `auth_failed`.
-- `tests/test_T07.py::test_all_targets_failing_raises_with_the_attempts`
-  expects `retry_after is None` after a 429 with no hint. T13 requires using
-  the default 30-second cooldown in the reported wait.
-- The current config cannot describe a keyless provider for the smoke CLI.
-  The adapter accepts a keyless provider directly. T14 covers the config change.
+The smoke CLI needs T14 before the config can express a keyless provider.
