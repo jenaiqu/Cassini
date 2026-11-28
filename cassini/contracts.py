@@ -5,7 +5,7 @@ checked by tests/test_contracts.py, so any edit turns the suite red on purpose.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum, IntEnum
 from typing import Any, Mapping, Protocol, runtime_checkable
 
@@ -44,24 +44,35 @@ class Usage:
 
 @dataclass(frozen=True)
 class ModelResponse:
+    """`finish_reason` is metadata ("stop", "length", ...), not identity, so it is
+    left out of equality. None means the provider did not say."""
+
     text: str
     usage: Usage
     provider: str
     model: str
+    finish_reason: str | None = field(default=None, compare=False)
 
 
 class ProviderError(Exception):
-    """A provider call failed. `retryable` tells the gateway whether to fail over."""
+    """A provider call failed. `retryable` tells the gateway whether to fail over.
+    `retry_after` is the provider's own wait hint in seconds, when it gave one."""
 
-    def __init__(self, message: str, *, retryable: bool, status: int | None = None) -> None:
+    def __init__(
+        self, message: str, *, retryable: bool, status: int | None = None,
+        retry_after: float | None = None,
+    ) -> None:
         super().__init__(message)
         self.retryable = retryable
         self.status = status
+        self.retry_after = retry_after
 
 
 class RateLimitError(ProviderError):
-    def __init__(self, message: str, *, status: int | None = 429) -> None:
-        super().__init__(message, retryable=True, status=status)
+    def __init__(
+        self, message: str, *, status: int | None = 429, retry_after: float | None = None
+    ) -> None:
+        super().__init__(message, retryable=True, status=status, retry_after=retry_after)
 
 
 @runtime_checkable
