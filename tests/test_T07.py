@@ -83,12 +83,12 @@ def test_provider_rate_limit_error_fails_over():
 
 
 def test_non_retryable_error_is_raised_without_failover():
-    a = Fake("a", ProviderError("bad key", retryable=False, status=401))
+    a = Fake("a", ProviderError("bad request", retryable=False, status=400))
     b = Fake("b")
     gateway, ledger = build([a, b])
     with pytest.raises(ProviderError) as info:
         gateway.complete(REQUEST)
-    assert info.value.status == 401
+    assert info.value.status == 400
     assert b.calls == []
     assert by_provider(ledger)["a"].failed_calls == 1
 
@@ -104,7 +104,7 @@ def test_all_targets_failing_raises_with_the_attempts():
         Attempt("a", "a-model", "provider_error"),
         Attempt("b", "b-model", "provider_error"),
     ]
-    assert info.value.retry_after is None
+    assert info.value.retry_after == 30.0
 
 
 def test_rate_limited_target_is_skipped_without_being_called():

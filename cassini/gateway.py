@@ -2,8 +2,10 @@ import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from cassini.config import Config
-from cassini.contracts import Decision, ModelRequest, ModelResponse, Provider, ProviderError, Usage
+from cassini.config import Config, RoleTarget
+from cassini.contracts import (
+    Decision, ModelRequest, ModelResponse, Provider, ProviderError, RateLimitError, Usage,
+)
 from cassini.ledger import UsageLedger
 from cassini.ratelimit import RateLimiter
 from cassini.spend import SpendGuard
@@ -37,6 +39,8 @@ class Gateway:
         self, config: Config, providers: Mapping[str, Provider], limiter: RateLimiter,
         ledger: UsageLedger, spend: SpendGuard,
         cost_fn: Callable[[str, str, Usage], float] | None = None,
+        *,
+        on_attempt: Callable[[str | None, Attempt], None] | None = None,
     ) -> None:
         for targets in config.roles.values():
             for target in targets:
@@ -48,6 +52,62 @@ class Gateway:
         self._ledger = ledger
         self._spend = spend
         self._cost_fn = cost_fn
+        self._on_attempt = on_attempt
+        self._spend_blocked: set[str] = set()
+        self.ledger_errors = 0
+
+    def _notify(self, task_id: str | None, attempt: Attempt) -> None:
+        if self._on_attempt is not None:
+            try:
+                self._on_attempt(task_id, attempt)
+            except Exception:
+                pass
+
+    def _record(
+        self, target: RoleTarget, role: str, task_id: str | None, usage: Usage,
+        *, ok: bool, cost: float = 0.0,
+    ) -> None:
+        try:
+            self._ledger.record(
+                provider=target.provider, model=target.model, role=role,
+                task_id=task_id, usage=usage, ok=ok, cost_usd=cost,
+            )
+        except Exception:
+            self.ledger_errors += 1
+
+    def _penalty(self, provider: str, error: ProviderError) -> float | None:
+        if error.status in (401, 403):
+            self._limiter.penalize(provider, 300)
+            return None
+        hint = error.retry_after
+        if hint is not None and math.isfinite(hint) and hint >= 0:
+            wait = min(hint, 3600)
+        elif isinstance(error, RateLimitError) or error.status == 429:
+            wait = 30.0
+        else:
+            return None
+        self._limiter.penalize(provider, wait)
+        return wait
+
+    def _charge(self, target: RoleTarget, usage: Usage) -> float:
+        cost = 0.0
+        try:
+            if self._cost_fn is not None:
+                price = self._cost_fn(target.provider, target.model, usage)
+                if type(price) not in (int, float) or price < 0 or not math.isfinite(price):
+                    raise ValueError("invalid price")
+                cost = price
+                self._spend.record(target.provider, cost)
+        except Exception:
+            self._spend_blocked.add(target.provider)
+        return cost
+
+    def _skip_reason(self, provider: str, paid: bool) -> str | None:
+        if provider in self._spend_blocked or (
+            paid and (self._cost_fn is None or self._spend.check(provider, 0.0) != Decision.ALLOW)
+        ):
+            return "spend_blocked"
+        return None
 
     def complete(self, request: ModelRequest, task_id: str | None = None) -> ModelResponse:
         role = request.role_name
@@ -59,33 +119,32 @@ class Gateway:
         for target in self._config.roles[role]:
             provider, model = target.provider, target.model
             paid = self._config.providers[provider].paid
-            cost_fn = self._cost_fn if paid else None
-            if paid and (cost_fn is None or self._spend.check(provider, 0.0) != Decision.ALLOW):
-                attempts.append(Attempt(provider, model, "spend_blocked"))
-                continue
-            wait = self._limiter.try_acquire(provider, tokens)
-            if wait > 0:
-                attempts.append(Attempt(provider, model, "rate_limited"))
-                if math.isfinite(wait):
-                    waits.append(wait)
-                continue
-            try:
-                response = self._providers[provider].complete(model, request)
-            except ProviderError as exc:
-                self._ledger.record(
-                    provider=provider, model=model, role=role, usage=Usage(0, 0),
-                    ok=False, task_id=task_id,
-                )
-                if not exc.retryable:
-                    raise
-                attempts.append(Attempt(provider, model, "provider_error"))
-                continue
-            cost = cost_fn(provider, model, response.usage) if cost_fn is not None else 0.0
-            self._ledger.record(
-                provider=provider, model=model, role=role, usage=response.usage,
-                cost_usd=cost, task_id=task_id,
-            )
-            if paid:
-                self._spend.record(provider, cost)
-            return response
+            reason = self._skip_reason(provider, paid)
+            if reason is None:
+                wait = self._limiter.try_acquire(provider, tokens)
+                if wait > 0:
+                    reason = "rate_limited"
+                    if math.isfinite(wait):
+                        waits.append(wait)
+            if reason is None:
+                try:
+                    response = self._providers[provider].complete(model, request)
+                except ProviderError as exc:
+                    self._record(target, role, task_id, Usage(0, 0), ok=False)
+                    wait = self._penalty(provider, exc)
+                    if wait is not None:
+                        waits.append(wait)
+                    reason = "provider_error" if exc.retryable else {
+                        401: "auth_failed", 403: "auth_failed", 404: "model_not_found",
+                    }.get(exc.status)
+                    if reason is None:
+                        self._notify(task_id, Attempt(provider, model, "provider_error"))
+                        raise
+                else:
+                    cost = self._charge(target, response.usage) if paid else 0.0
+                    self._record(target, role, task_id, response.usage, ok=True, cost=cost)
+                    return response
+            attempt = Attempt(provider, model, reason)
+            attempts.append(attempt)
+            self._notify(task_id, attempt)
         raise AllTargetsFailed(attempts, min(waits, default=None))
