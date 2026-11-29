@@ -22,9 +22,9 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 | T12 | Provider adapter hardening + smoke probe | DONE    | agent     | finish_reason and Retry-After carried; keyless local providers; tools/smoke.py probes one target |
 | T13 | Gateway, limiter and ledger hardening    | DONE    | agent     | auth/model errors fail over; cooldowns; bookkeeping never loses a reply; ledger WAL + versioned |
 | T14 | Local providers in config                | WAITING | architect | config can describe keyless local servers (needs config.py to write the spec)                |
-| T15 | Brain store (M1 part 1)                  | READY   | agent     | SqliteBrain: remember, get, list, count, update, forget; validation; secrets refused; safe file |
-| T16 | Brain recall and context block (M1 part 2)| READY  | agent     | FTS5 recall with scope, kinds, limits; budgeted, injection-safe context block; M1 acceptance |
-| T17 | Brain hardening                          | READY   | agent     | two brains on one file, bad paths, wider secret filter, query cap, oversized pinned notes |
+| T15 | Brain store (M1 part 1)                  | DONE    | agent     | SqliteBrain: remember, get, list, count, update, forget; validation; secrets refused; safe file |
+| T16 | Brain recall and context block (M1 part 2)| DONE   | agent     | FTS5 recall with scope, kinds, limits; budgeted, injection-safe context block; M1 acceptance |
+| T17 | Brain hardening                          | DONE    | agent     | two brains on one file, bad paths, wider secret filter, query cap, oversized pinned notes |
 
 Task specs live in `specs/T<id>.md`, tests in `tests/test_T<id>.py`.
 Frozen contracts live in `cassini/contracts.py`. `tests/test_contracts.py` and `tests/test_M0_acceptance.py` must always stay green.
