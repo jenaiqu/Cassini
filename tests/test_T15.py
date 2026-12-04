@@ -94,6 +94,9 @@ SECRETS = [
     "-----BEGIN RSA PRIVATE KEY-----",
     "password = hunter2hunter2",
     "api_key: abcd1234efgh5678",
+    "google key AIza" + "a" * 35,
+    "hugging face token hf_" + "a" * 34,
+    "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop",
 ]
 
 
@@ -109,6 +112,7 @@ def test_secrets_are_refused(brain, text):
     "Ask-first approvals for risky tools",
     "The risk-aware gateway skips paid providers",
     "Keys live in the env var named GROQ_API_KEY, never in notes",
+    "Google API keys start with AIza and Hugging Face tokens with hf_",
 ])
 def test_ordinary_notes_about_keys_are_fine(brain, text):
     assert brain.remember(text).text == text

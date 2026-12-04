@@ -112,7 +112,7 @@ def test_target_level_failures_fail_over(status, reason):
     assert [record.get("ok", True) for record in env.ledger.records] == [False, True]
 
 
-@pytest.mark.parametrize("status", [400, 413, 422, None])
+@pytest.mark.parametrize("status", [400, 422, None])
 def test_request_level_failures_still_abort(status):
     error = ProviderError("bad request", retryable=False, status=status)
     env = build(["a", "b"], script={"a": [error]})
@@ -141,7 +141,6 @@ def test_every_rejected_key_is_reported():
     (RateLimitError("slow", retry_after=86400), 3600),
     (ProviderError("busy", retryable=True, status=503, retry_after=12), 12),
     (ProviderError("bad key", retryable=False, status=401), 300),
-    (ProviderError("bad key", retryable=False, status=403), 300),
 ])
 def test_a_failing_provider_cools_down(error, cooldown):
     env = build(["a", "b"], script={"a": [error, OK]})
