@@ -76,8 +76,10 @@ class Gateway:
             self.ledger_errors += 1
 
     def _penalty(self, provider: str, error: ProviderError) -> float | None:
-        if error.status in (401, 403):
+        if error.status == 401:
             self._limiter.penalize(provider, 300)
+            return None
+        if error.status in (403, 413):
             return None
         hint = error.retry_after
         if hint is not None and math.isfinite(hint) and hint >= 0:
@@ -136,6 +138,7 @@ class Gateway:
                         waits.append(wait)
                     reason = "provider_error" if exc.retryable else {
                         401: "auth_failed", 403: "auth_failed", 404: "model_not_found",
+                        413: "request_too_large",
                     }.get(exc.status)
                     if reason is None:
                         self._notify(task_id, Attempt(provider, model, "provider_error"))

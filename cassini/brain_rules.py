@@ -19,6 +19,8 @@ _STOPWORDS = frozenset([
     "when", "where", "which", "who", "why", "will", "with", "you", "your",
 ])
 _SECRETS = [re.compile(p) for p in (
+    r"\bAIza[0-9A-Za-z_-]{35}",
+    r"\bhf_[A-Za-z0-9]{30,}",
     r"\bsk-[A-Za-z0-9_-]{16,}",
     r"\b(?:gsk|nvapi|ghp|gho|xox[abp])[_-][A-Za-z0-9_-]{16,}",
     r"\bAKIA[0-9A-Z]{16}\b",

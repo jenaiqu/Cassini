@@ -1,6 +1,7 @@
 import json
 import math
 from collections.abc import Callable, Mapping
+from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -107,7 +108,7 @@ class OpenAICompatProvider:
             status, body, *response_headers = self._transport(
                 self._url, headers, json.dumps(payload).encode("utf-8"), self._timeout
             )
-        except OSError as exc:
+        except (OSError, HTTPException) as exc:
             message = f"provider transport failed: {type(exc).__name__}"
             raise ProviderError(self._redact(message), retryable=True) from None
         retry_after = _retry_after(response_headers[0]) if status != 200 and response_headers else None
