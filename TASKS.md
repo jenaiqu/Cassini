@@ -25,7 +25,7 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 | T15 | Brain store (M1 part 1)                  | DONE    | agent     | SqliteBrain: remember, get, list, count, update, forget; validation; secrets refused; safe file |
 | T16 | Brain recall and context block (M1 part 2)| DONE   | agent     | FTS5 recall with scope, kinds, limits; budgeted, injection-safe context block; M1 acceptance |
 | T17 | Brain hardening                          | DONE    | agent     | two brains on one file, bad paths, wider secret filter, query cap, oversized pinned notes |
-| T18 | Hardening: dropped connections, 413/403, more secret shapes | READY | agent     | adapter fails over on http.client errors; 413 fails over; 403 never cools down; brain refuses 3 more secret shapes |
+| T18 | Hardening: dropped connections, 413/403, more secret shapes | DONE | agent     | adapter fails over on http.client errors; 413 fails over; 403 never cools down; brain refuses 3 more secret shapes |
 | T19 | Permission broker hardening                                  | BLOCKED | architect | every spelling of a hard limit is denied; empty/unknown touches fail closed (Codex copies files, runs tests)        |
 
 Task specs live in `specs/T<id>.md`, tests in `tests/test_T<id>.py`.

@@ -1,28 +1,28 @@
 ## Done
 
-T15, T16 and T17 share checkpoint `d684736`. The integrated run started
-at the baseline commit (2026-11-29 10:04:53 -0600) and ended at the checkpoint (2026-11-29 10:05:31 -0600).
+T18 (`99138b8`). Started 2026-12-04 16:40:37 CST and ended 2026-12-04 16:40:47 CST.
 
 ## Blocked
 
-None.
+T19. `tests/test_T08.py::test_limited_mode_allows_safe_local_work[touches0]`
+requires `ALLOW` for empty touches in Limited mode. T19 requires `ASK` for
+that input and explicitly directs stopping at this conflict. The supplied
+broker and T19 tests remain in the patch archive.
 
 ## Test result
 
 ```text
-468 passed in 8.11s
+478 passed in 9.19s
 ```
 
-Ruff and the size checker passed. The supplied brain contracts and all five
-brain test files matched the archive byte for byte.
+Ruff and the Cassini size checker passed.
 
 ## Deviations
 
-Integrated the supplied reference build as one checkpoint. Adjusted the
-implementation to meet the size limit, check closed state for empty recall
-and context entry, roll back if commit fails, normalize project whitespace in
-context lines, and keep context assembly under one lock.
+The JWT pattern was already present, so only Google and Hugging Face patterns
+were added to the existing secret filter. The supplied T13 and T15 test
+revisions were imported verbatim.
 
 ## Questions for the architect
 
-None.
+Please supply an updated T08 assertion for empty touches before applying T19.
