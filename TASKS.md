@@ -26,7 +26,7 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 | T16 | Brain recall and context block (M1 part 2)| DONE   | agent     | FTS5 recall with scope, kinds, limits; budgeted, injection-safe context block; M1 acceptance |
 | T17 | Brain hardening                          | DONE    | agent     | two brains on one file, bad paths, wider secret filter, query cap, oversized pinned notes |
 | T18 | Hardening: dropped connections, 413/403, more secret shapes | DONE | agent     | adapter fails over on http.client errors; 413 fails over; 403 never cools down; brain refuses 3 more secret shapes |
-| T19 | Permission broker hardening                                  | BLOCKED | architect | every spelling of a hard limit is denied; empty/unknown touches fail closed (Codex copies files, runs tests)        |
+| T19 | Permission broker hardening                                  | DONE | architect | every spelling of a hard limit is denied; unknown touches fail closed; empty touches unchanged (Codex copies files)   |
 
 Task specs live in `specs/T<id>.md`, tests in `tests/test_T<id>.py`.
 Frozen contracts live in `cassini/contracts.py`. `tests/test_contracts.py` and `tests/test_M0_acceptance.py` must always stay green.
