@@ -8,6 +8,8 @@ from pathlib import Path
 from cassini import __version__
 from cassini.brain_contracts import BrainError
 from cassini.config import Config, ConfigError, load_config
+from cassini.knowledge_cli import knowledge_command, knowledge_options
+from cassini.knowledge_types import KnowledgeError
 from cassini.runtime import Quasar
 from cassini.runtime_contracts import Interaction, Outcome, RuntimeError
 
@@ -63,6 +65,7 @@ def _parser() -> argparse.ArgumentParser:
     resume.add_argument("conversation")
     _generation(resume)
     _memory_options(commands.add_parser("memory", help="Manage persistent memory"))
+    knowledge_options(commands.add_parser("knowledge", help="Inspect and maintain structured knowledge"))
     models = commands.add_parser("models", help="Inspect configured model targets")
     models.add_subparsers(dest="action", required=True).add_parser("list")
     commands.add_parser("status", help="Show local runtime status")
@@ -167,6 +170,8 @@ def _models(config: Config | None) -> int:
 
 
 def _dispatch(runtime: Quasar, args: argparse.Namespace) -> int:
+    if args.command == "knowledge":
+        return knowledge_command(runtime, args)
     if args.command == "ask":
         result = runtime.submit(_interaction(args, args.text))
         print(f"Conversation: {result.conversation_id}", file=sys.stderr)
@@ -193,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Quasar {__version__}")
         return 0
     try:
-        needs_config = args.command in {"ask", "chat", "models", "status", "diagnostics"} or (
+        needs_config = args.command in {"ask", "chat", "models", "status", "diagnostics", "knowledge"} or (
             getattr(args, "action", None) == "resume"
         )
         config = load_config(args.config) if needs_config and args.config.exists() else None
@@ -205,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
         print("Interrupted.", file=sys.stderr)
         return 130
     except RuntimeError as exc:
+        print(str(exc), file=sys.stderr)
+    except KnowledgeError as exc:
         print(str(exc), file=sys.stderr)
     except ConfigError:
         print("Could not load the model configuration.", file=sys.stderr)
