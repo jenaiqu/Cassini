@@ -29,6 +29,10 @@ environment variable that supplies its credential. Only use cloud inference
 when you're comfortable sending the request and selected context to that
 provider. Quasar excludes configurations marked `paid = true`; it cannot
 verify the billing policy of an endpoint declared free in your config.
+The standalone smoke command also skips paid targets before credential lookup.
+The built-in transport connects directly to loopback endpoints even when
+proxy environment variables are set. Remote HTTPS retains its configured
+proxy behavior. HTTP bodies larger than 8 MiB are rejected without fallback.
 
 ## Commands
 
@@ -71,6 +75,30 @@ generated reply even if the outcome write fails; keep that reply yourself
 if you need it later. Resubmitting is a new interaction and may call the
 provider again. Quasar does not automatically retry incomplete turns.
 The CLI is designed for sequential use within each conversation.
+
+### Stored credentials and data paths
+
+Quasar rejects current input containing a known configured credential. It omits
+optional memory blocks and completed history pairs containing one, and checks
+the assembled messages before sending them. Provider authentication still uses
+the configured credential in its authentication header. Existing local records
+remain readable and are retained as written.
+
+If an older note or conversation contains a real credential, revoke or rotate
+it through the provider. Close Quasar and verify a private backup before
+changing records. For memory, forget the affected note by ID and re-enter a
+cleaned version. For conversations, keep the old store in a protected archive
+and use a new private data directory if you need to exclude that history. The
+conversation store is append-only. Protect archived databases and backups that
+may still contain the old value.
+
+On POSIX, new runtime data-directory components request mode `0700`.
+New database files request `0600`, and SQLite creates their journals and WAL
+files. Existing modes are preserved. For an existing installation, close
+Quasar, verify a private backup, and check the access settings of the data
+directory, files, sidecars, backups and any writable parent or shared
+location. On Windows, verify the directory's inherited ACL grants access only
+to the intended accounts. POSIX mode checks do not verify Windows access.
 
 ## Verification
 
