@@ -50,14 +50,14 @@ class Quasar:
         providers = {}
         settings = {}
         for name, provider in config.providers.items() if config else ():
-            if provider.paid:
-                continue
             try:
                 key = config.api_key(name)
             except MissingKeyError:
                 continue
             if key:
                 self._keys.add(key)
+            if provider.paid:
+                continue
             providers[name] = factory(provider, key)
             settings[name] = provider
         roles = {
@@ -106,7 +106,7 @@ class Quasar:
         ):
             raise RuntimeError("temperature must be between 0 and 2.")
         clean_project(turn.project)
-        if any(key in turn.text or key in (turn.project or "") for key in self._keys):
+        if self._contains_key(turn.text, turn.project or ""):
             raise RuntimeError("The interaction contains a configured credential.")
         refuse_secrets(turn.text)
 
@@ -136,7 +136,11 @@ class Quasar:
             )
         except Exception:
             return Outcome(conversation.id, error="memory_unavailable")
-        request, stats = prepare(turn, history, cap, memory, memory_ms)
+        request, stats = prepare(
+            turn, history, cap, memory, memory_ms, contains_key=self._contains_key,
+        )
+        if any(self._contains_key(msg.content) for msg in request.messages):
+            return Outcome(conversation.id, error="credential_context", context=stats)
         try:
             response = self._gateway.complete(request, task_id=conversation.id)
         except AllTargetsFailed as exc:
@@ -158,6 +162,9 @@ class Quasar:
             finish_reason=self._redact(response.finish_reason) if response.finish_reason else None,
         )
         return Outcome(conversation.id, response=response, context=stats)
+
+    def _contains_key(self, *values: str) -> bool:
+        return any(key in value for key in self._keys for value in values)
 
     def _redact(self, text: str) -> str:
         for key in sorted(self._keys, key=len, reverse=True):

@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from time import perf_counter
 
 from cassini.contracts import ChatMessage, ModelRequest
@@ -32,15 +32,19 @@ def memory_budget(turn: Interaction, cap: int) -> int:
 
 def prepare(
     turn: Interaction, history: Sequence[Turn], cap: int, memory: str = "",
-    memory_ms: float = 0.0,
+    memory_ms: float = 0.0, *, contains_key: Callable[..., bool] | None = None,
 ) -> tuple[ModelRequest, ContextStats]:
     start = perf_counter()
     references = (ChatMessage("user", memory),) if memory else ()
+    if contains_key is not None and memory and contains_key(memory):
+        references = ()
     if estimate_tokens(_request(turn, references)) > cap:
         references = ()
     recent: tuple[ChatMessage, ...] = ()
     for item in reversed(history):
         if item.status != "completed" or item.reply is None:
+            continue
+        if contains_key is not None and contains_key(item.request, item.reply):
             continue
         pair = (ChatMessage("user", item.request), ChatMessage("assistant", item.reply))
         if estimate_tokens(_request(turn, references + pair + recent)) > cap:

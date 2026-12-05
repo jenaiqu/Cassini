@@ -114,6 +114,7 @@ def _emit(result: Outcome) -> int:
         messages = {
             "no_free_target": "No free provider is available for this role. Check config and credentials.",
             "context_capacity": "No model target can fit the request.",
+            "credential_context": "The model request could not be sent safely.",
             "targets_exhausted": "All model targets failed or are on cooldown.",
             "provider_failed": "A provider rejected the request.",
             "memory_unavailable": "Could not read the local memory database.",
