@@ -1,3 +1,4 @@
+import ipaddress
 import os
 import tomllib
 from collections.abc import Mapping
@@ -18,16 +19,18 @@ class MissingKeyError(ConfigError):
 class ProviderConfig:
     name: str
     base_url: str
-    api_key_env: str
+    api_key_env: str | None
     paid: bool = False
     rpm: int | None = None
     tpm: int | None = None
+    timeout: float = 60
 
 
 @dataclass(frozen=True)
 class RoleTarget:
     provider: str
     model: str
+    context_limit: int | None = None
 
 
 @dataclass(frozen=True)
@@ -37,39 +40,70 @@ class Config:
     _env: Mapping[str, str] = field(default_factory=lambda: os.environ, repr=False,
                                     compare=False, kw_only=True)
 
-    def api_key(self, provider: str) -> str:
+    def api_key(self, provider: str) -> str | None:
         name = self.providers[provider].api_key_env
+        if name is None:
+            return None
         key = self._env.get(name)
         if key is None or not key.strip():
             raise MissingKeyError(f"{provider}: missing environment variable {name}")
         return key
 
 
+def _loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _provider_endpoint(name: str, base_url: object) -> tuple[str, bool]:
+    if not isinstance(base_url, str):
+        raise ConfigError(f"{name}: base_url is required")
+    try:
+        url = urlsplit(base_url)
+        host = url.hostname
+        url.port  # validate an explicit port
+    except ValueError:
+        raise ConfigError(f"{name}: invalid base_url") from None
+    if not host or url.username is not None or url.password is not None:
+        raise ConfigError(f"{name}: base_url requires a host and no credentials")
+    local = _loopback(host)
+    if url.scheme != "https" and not (url.scheme == "http" and local):
+        raise ConfigError(f"{name}: base_url must use HTTPS or local HTTP")
+    return base_url, local
+
+
 def _provider(name: str, settings: object) -> ProviderConfig:
     if not isinstance(settings, dict):
         raise ConfigError(f"{name}: expected a provider table")
-    if settings.keys() - {"base_url", "api_key_env", "paid", "rpm", "tpm"}:
+    allowed = {"base_url", "api_key_env", "paid", "rpm", "tpm", "keyless", "request_timeout"}
+    if settings.keys() - allowed:
         raise ConfigError(f"{name}: unknown provider setting")
-    base_url = settings.get("base_url")
+    base_url, local = _provider_endpoint(name, settings.get("base_url"))
     key_env = settings.get("api_key_env")
-    if not isinstance(base_url, str) or not isinstance(key_env, str) or not key_env.strip():
-        raise ConfigError(f"{name}: base_url and api_key_env are required")
-    try:
-        host = urlsplit(base_url).hostname
-    except ValueError as exc:
-        raise ConfigError(f"{name}: invalid base_url") from exc
-    if not host or not (
-        base_url.startswith("https://")
-        or (base_url.startswith("http://") and host in {"localhost", "127.0.0.1"})
-    ):
-        raise ConfigError(f"{name}: base_url must use HTTPS or local HTTP")
+    keyless = settings.get("keyless", False)
+    if not isinstance(keyless, bool):
+        raise ConfigError(f"{name}: keyless must be a boolean")
+    if keyless:
+        if not local or "api_key_env" in settings:
+            raise ConfigError(f"{name}: keyless requires loopback and no api_key_env")
+    elif not isinstance(key_env, str) or not key_env.strip():
+        raise ConfigError(f"{name}: api_key_env is required")
+    timeout = settings.get("request_timeout", 60)
+    if type(timeout) not in (int, float) or not 0 < timeout <= 600:
+        raise ConfigError(f"{name}: request_timeout must be greater than 0 and at most 600 seconds")
     for limit in ("rpm", "tpm"):
         if limit in settings and (type(settings[limit]) is not int or settings[limit] <= 0):
             raise ConfigError(f"{name}: {limit} must be a positive integer")
     paid = settings.get("paid", False)
     if not isinstance(paid, bool):
         raise ConfigError(f"{name}: paid must be a boolean")
-    return ProviderConfig(name, base_url, key_env, paid, settings.get("rpm"), settings.get("tpm"))
+    return ProviderConfig(
+        name, base_url, key_env, paid, settings.get("rpm"), settings.get("tpm"), timeout
+    )
 
 
 def _targets(
@@ -77,17 +111,27 @@ def _targets(
 ) -> tuple[RoleTarget, ...]:
     if not isinstance(entries, list) or not entries:
         raise ConfigError(f"{name}: expected a non-empty list of targets")
-    targets = []
-    for entry in entries:
-        if not isinstance(entry, str):
-            raise ConfigError(f"{name}: expected a provider:model string")
+    return tuple(_target(name, entry, providers) for entry in entries)
+
+
+def _target(
+    name: str, entry: object, providers: Mapping[str, ProviderConfig]
+) -> RoleTarget:
+    limit = None
+    if isinstance(entry, str):
         provider, _, model = entry.partition(":")
-        if not model.strip():
-            raise ConfigError(f"{name}: expected a model in {entry!r}")
-        if provider not in providers:
-            raise ConfigError(f"{name}: unknown provider {provider!r}")
-        targets.append(RoleTarget(provider, model))
-    return tuple(targets)
+    elif isinstance(entry, dict) and not entry.keys() - {"provider", "model", "context_limit"}:
+        provider, model = entry.get("provider"), entry.get("model")
+        limit = entry.get("context_limit")
+        if "context_limit" in entry and (type(limit) is not int or limit <= 0):
+            raise ConfigError(f"{name}: context_limit must be a positive integer")
+    else:
+        raise ConfigError(f"{name}: expected a provider:model string or target table")
+    if not isinstance(model, str) or not model.strip():
+        raise ConfigError(f"{name}: expected a target model")
+    if not isinstance(provider, str) or provider not in providers:
+        raise ConfigError(f"{name}: unknown provider {provider!r}")
+    return RoleTarget(provider, model, limit)
 
 
 def load_config(path: str | Path, env: Mapping[str, str] | None = None) -> Config:

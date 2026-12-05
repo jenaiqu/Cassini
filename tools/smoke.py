@@ -81,7 +81,8 @@ def main() -> int:
                 providers[name] = None
             else:
                 settings = config.providers[name]
-                providers[name] = OpenAICompatProvider(name, settings.base_url, key), key
+                adapter = OpenAICompatProvider(name, settings.base_url, key, timeout=settings.timeout)
+                providers[name] = adapter, key
         if providers[name] is not None:
             provider, key = providers[name]
             result = smoke_target(provider, target.model)

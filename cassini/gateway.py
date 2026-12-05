@@ -104,12 +104,14 @@ class Gateway:
             self._spend_blocked.add(target.provider)
         return cost
 
-    def _skip_reason(self, provider: str, paid: bool) -> str | None:
+    def _skip_reason(self, target: RoleTarget, paid: bool, tokens: int) -> str | None:
+        provider = target.provider
         if provider in self._spend_blocked or (
             paid and (self._cost_fn is None or self._spend.check(provider, 0.0) != Decision.ALLOW)
         ):
             return "spend_blocked"
-        return None
+        limit = getattr(target, "context_limit", None)
+        return "request_too_large" if limit is not None and tokens > limit else None
 
     def complete(self, request: ModelRequest, task_id: str | None = None) -> ModelResponse:
         role = request.role_name
@@ -121,7 +123,7 @@ class Gateway:
         for target in self._config.roles[role]:
             provider, model = target.provider, target.model
             paid = self._config.providers[provider].paid
-            reason = self._skip_reason(provider, paid)
+            reason = self._skip_reason(target, paid, tokens)
             if reason is None:
                 wait = self._limiter.try_acquire(provider, tokens)
                 if wait > 0:
