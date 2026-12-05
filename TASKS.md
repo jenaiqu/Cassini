@@ -28,7 +28,7 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 | T18 | Hardening: dropped connections, 413/403, more secret shapes | DONE | agent     | adapter fails over on http.client errors; 413 fails over; 403 never cools down; brain refuses 3 more secret shapes |
 | T19 | Permission broker hardening                                  | DONE | architect | every spelling of a hard limit is denied; unknown touches fail closed; empty touches unchanged (Codex copies files)   |
 | T20 | Runtime contracts and lifecycle | DONE | agent | immutable records and runtime protocol |
-| T21 | Persistent conversation state | WAITING | agent | durable scoped history and interrupted state |
+| T21 | Persistent conversation state | DONE | agent | durable scoped history and interrupted state |
 | T22 | Context management | WAITING | agent | bounded context with intact mandatory messages |
 | T23 | Second-brain integration | WAITING | agent | scoped recall and explicit memory operations |
 | T24 | Integrated intelligence runtime | WAITING | agent | free-only lifecycle with visible failures |

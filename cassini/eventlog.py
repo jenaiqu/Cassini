@@ -75,11 +75,25 @@ class EventLog:
             ).fetchall()
         return Event(event_id, task_id, seq, ts, kind, stored_data)
 
-    def replay(self, task_id: str) -> list[Event]:
-        rows = self._connection().execute(
-            "SELECT id, task_id, seq, ts, kind, data FROM events WHERE task_id = ? ORDER BY seq",
+    def first(self, task_id: str) -> Event | None:
+        row = self._connection().execute(
+            "SELECT id, task_id, seq, ts, kind, data FROM events WHERE task_id = ? ORDER BY seq LIMIT 1",
             (task_id,),
-        )
+        ).fetchone()
+        return Event(*row[:5], json.loads(row[5])) if row else None
+
+    def replay(self, task_id: str, *, limit: int | None = None) -> list[Event]:
+        db = self._connection()
+        if limit is None:
+            rows = db.execute(
+                "SELECT id, task_id, seq, ts, kind, data FROM events WHERE task_id = ? ORDER BY seq",
+                (task_id,),
+            )
+        else:
+            rows = reversed(db.execute(
+                "SELECT id, task_id, seq, ts, kind, data FROM events WHERE task_id = ?"
+                " ORDER BY seq DESC LIMIT ?", (task_id, limit),
+            ).fetchall())
         return [
             Event(event_id, task, seq, ts, kind, json.loads(payload))
             for event_id, task, seq, ts, kind, payload in rows
