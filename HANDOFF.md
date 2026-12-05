@@ -1,54 +1,61 @@
 ## Done
 
-- T14 (`437f56e`), 2026-12-05 15:15:30–15:16:33 CST. Explicit loopback-only
-  keyless providers, per-provider request timeouts, and estimated context
-  limits per role target. The smoke CLI propagates credentials and timeout.
-- Corrective audit (`7eb03bb`). P0: project and tag normalization masked
-  case-sensitive credential patterns before storage. Check raw metadata too.
-  P0: NaN defeated spend comparisons and nonfinite costs could corrupt
-  accounting. Deny invalid caps and reject invalid costs before recording.
-  Both reproduced before the fix in `tests/test_infrastructure_regressions.py`
-  (10 failed, 1 passed), and all 11 cases passed after the fix.
-- Recall optimization (`0c29246`). Stop iterating matches at 32 distinct
-  non-stopwords. Same outputs in the focused regression and benchmark.
-  On 100,001 distinct words, regex matches processed fell from 100,001 to 32,
-  and the median of five runs of three calls fell from 43.71 to 0.44 ms/call.
-  The query is still casefolded in full and duplicate-heavy inputs may scan
-  past 32 matches.
+- T20 Runtime records and lifecycle protocol: `a675e7c`.
+- T21 Versioned conversation events and bounded history: `50484fb`.
+- T22 Context capacity and assembly: `0f22609`.
+- T23 Scoped memory integration: `32bf41d`.
+- T24 Free-only runtime lifecycle: `da6341c`.
+- T25 Permanent CLI: `e08e02d`.
+- T26 Runtime acceptance and documentation: `01fc5da`.
+
+`python -m cassini --help` is the entry point. `README.md` explains paths,
+configuration, ask/chat, conversation resumption, memory and administration.
+The runtime saves the user's turn, adds scoped memory and complete recent
+dialogue, routes through Gateway, and records the result. An unreadable or
+unwritable store surfaces a failure or warning. Failed accounting is visible
+separately, and generated replies survive outcome-storage errors.
 
 ## Blocked
 
-No implementation blockers. MODEL INFRASTRUCTURE ACCEPTED WITH DOCUMENTED LIMITATIONS.
+None for M2. M2 INTELLIGENCE RUNTIME ACCEPTED WITH DOCUMENTED LIMITATIONS.
 
 ## Test result
 
 ```text
-Baseline: 556 passed in 9.16s
-T14: 577 passed in 10.03s
-Final: 588 passed in 9.26s
+Baseline: 588 passed in 8.77s
+Final: 601 passed in 12.94s
+T26 focused: 5 passed in 2.29s
 ```
 
-Ruff, both size checks (cassini and tools), and compileall (cassini, tools and
-tests) passed. T14 uses controlled loopback HTTP for authenticated and keyless
-requests, context fallback, cooldown and ledger reopening, and verifies CLI
-timeout propagation with a stub adapter. The full suite also includes spend
-and permission decisions, the event log, and memory restart coverage.
-No live inference calls were made. Existing tests and frozen contracts match
-the original checkout.
+Ruff, size checks for cassini and tools, Python compilation for cassini, tools
+and tests, and CLI help/version passed. Acceptance ran CLI ask/resume and
+runtime failover against controlled loopback HTTP. No live cloud or local
+model was used. Existing tests, frozen contracts and the permission broker
+were preserved.
 
 ## Deviations
 
-T14 uses the TOML key `request_timeout` while the adapter-facing property is
-`timeout`. The existing T10 test explicitly rejects a plain `timeout` key.
-The context cap uses the existing approximate estimate, with completion
-capacity included and message framing omitted.
+The CLI uses a documented Python module entry point. Context limits use
+approximate character-based estimates without arbitrary message splitting.
+The conversation event header versions the format without adding a table.
+A normal completed turn appends two conversation events and records one
+usage row. A new conversation first appends one header event. Acceptance
+caught missing per-interaction ledger error visibility, now covered by a
+regression test. The CLI also filters terminal control characters in text
+output, while retaining the stored reply.
+
+On Linux x86_64, Python 3.12.14, median cold status was 130.41 ms (five fresh
+processes and data directories). Over 100 warm interactions, median local
+turn time including writes was 5.71 ms, context assembly 0.082 ms, and
+memory retrieval 0.175 ms. RSS high-water readings were 17,924 KiB before
+and 18,564 KiB after the loop. The stub received 100 calls for 100 turns.
+Administrative commands do not call inference.
 
 ## Questions for the architect
 
-- The existing paid flow checks a zero-cost estimate and bills after the call.
-  The T07 test explicitly permits one call to cross the configured cap.
-  If the runtime needs a strict pre-call ceiling, approve reservation or a
-  worst-case pricing contract before enabling paid routing there.
-- The broker still relies on tool declarations, as documented by T19. Agree
-  on checks for resolved arguments and untrusted tools before wiring runtime
-  tool execution. Runtime design and implementation were outside this pass.
+- Verify live providers separately using the intended model configuration.
+- The current runtime is sequential per conversation. Replaying an incomplete
+  turn is a new submission and cannot guarantee exactly-once provider execution.
+- Before paid routing or executable tools, approve strict pre-call spending
+  authorization and permission checks on resolved arguments. Before automatic
+  learning, agree on what qualifies as validated long-term knowledge.
