@@ -30,6 +30,15 @@ def memory_budget(turn: Interaction, cap: int) -> int:
     return min(1000, 4 * (cap - estimate_tokens(_request(turn))))
 
 
+def recent_reserve(turn: Interaction, cap: int, history: Sequence[Turn], budget: int) -> int:
+    available = 4 * (cap - estimate_tokens(_request(turn)))
+    for item in reversed(history):
+        if item.status == "completed" and item.reply is not None:
+            cost = len(item.request) + len(item.reply)
+            return max(0, budget - max(0, available - cost))
+    return 0
+
+
 def prepare(
     turn: Interaction, history: Sequence[Turn], cap: int, memory: str = "",
     memory_ms: float = 0.0, *, contains_key: Callable[..., bool] | None = None,

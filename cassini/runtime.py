@@ -11,14 +11,17 @@ from cassini.config import Config, MissingKeyError, ProviderConfig
 from cassini.contracts import ModelResponse, Provider, ProviderError
 from cassini.conversations import ConversationStore
 from cassini.gateway import AllTargetsFailed, Gateway
+from cassini.knowledge_query import KnowledgeWeb
+from cassini.knowledge_runtime import ExtractionResult, KnowledgeSession
+from cassini.knowledge_types import KnowledgeError
+from cassini.learning import LearningEngine, Proposal
 from cassini.ledger import UsageLedger
 from cassini.openai_provider import OpenAICompatProvider
 from cassini.ratelimit import RateLimiter
-from cassini.runtime_context import capacity, memory_budget, prepare
+from cassini.runtime_context import capacity, memory_budget, prepare, recent_reserve
 from cassini.runtime_contracts import (
     Conversation, Interaction, Outcome, RuntimeError, Turn,
 )
-from cassini.runtime_memory import recall_context
 from cassini.spend import SpendGuard
 
 ProviderFactory = Callable[[ProviderConfig, str | None], Provider]
@@ -61,6 +64,7 @@ class Quasar:
             self.memory = stack.enter_context(SqliteBrain(_private_database(data_dir / "brain.db")))
             self._ledger = stack.enter_context(UsageLedger(_private_database(data_dir / "usage.db")))
             self._config, self._gateway = self._routing(config, provider_factory)
+            self._knowledge = KnowledgeSession(self.memory, self._contains_key)
             self._resources = stack.pop_all()
 
     def _routing(
@@ -93,6 +97,33 @@ class Quasar:
         if self._closed:
             raise RuntimeError("Quasar is closed.")
 
+    @property
+    def knowledge(self) -> KnowledgeWeb:
+        self._ensure_open()
+        return self._knowledge.web
+
+    @property
+    def learning(self) -> LearningEngine:
+        self._ensure_open()
+        return self._knowledge.learning
+
+    def learn_turn(self, conversation_id: str, turn_id: int, *, project: str | None = None) -> list[Proposal]:
+        with self._lock:
+            self._ensure_open()
+            conv = self._store.get(conversation_id)
+            if clean_project(project) != conv.project:
+                raise KnowledgeError("Conversation unavailable in the selected project.")
+            return self._knowledge.process_turn(self.history(conv.id, 100), turn_id, conv.id, conv.project)
+
+    def extract(self, text: str, *, project: str | None = None, request_id: str,
+                reference: str = "operator-selected document") -> ExtractionResult:
+        with self._lock:
+            self._ensure_open()
+            if not self._config.roles.get("extract"):
+                raise KnowledgeError("A free extraction role is required.")
+            return self._knowledge.extract(text, request_id=request_id, project=project,
+                                           reference=reference, gateway=self._gateway)
+
     def conversations(self) -> list[Conversation]:
         with self._lock:
             self._ensure_open()
@@ -111,6 +142,7 @@ class Quasar:
                 "memories": self.memory.count(),
                 "available_roles": sorted(name for name, targets in self._config.roles.items() if targets),
                 "ledger_errors": self._gateway.ledger_errors,
+                "knowledge_context_errors": self._knowledge.context_errors,
             }
 
     def _validate(self, turn: Interaction) -> None:
@@ -150,9 +182,9 @@ class Quasar:
         except RuntimeError:
             return Outcome(conversation.id, error="context_capacity")
         try:
-            memory, memory_ms = recall_context(
-                self.memory, turn.text, conversation.project, memory_budget(turn, cap),
-            )
+            budget = memory_budget(turn, cap)
+            memory, memory_ms = self._knowledge.context(
+                turn.text, conversation.project, budget, recent_reserve(turn, cap, history, budget))
         except Exception:
             return Outcome(conversation.id, error="memory_unavailable")
         request, stats = prepare(
