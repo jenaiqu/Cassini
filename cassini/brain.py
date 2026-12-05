@@ -4,6 +4,7 @@ from __future__ import annotations
 import sqlite3
 import threading
 from collections.abc import Callable, Sequence
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Self
@@ -45,11 +46,6 @@ def _scope(project: str | None, column: str = "project") -> tuple[str, list[str]
     if project is None:
         return "1", []
     return f"({column} = ? OR {column} = '')", [project]
-
-
-def _line(memory: Memory) -> str:
-    label = memory.kind if memory.project is None else f"{memory.kind}, {' '.join(memory.project.split())}"
-    return f"- ({label}) {' '.join(memory.text.split())}"
 
 
 class SqliteBrain:
@@ -263,25 +259,30 @@ class SqliteBrain:
         project = clean_project(project)
         lines: list[str] = []
         seen: set[int] = set()
+        used, pin_limit = len(BLOCK_HEADER), max_chars // 2
 
-        def add(memory: Memory, limit: int) -> None:
-            """Keep a whole line only if header plus all lines (one newline each) still fit."""
-            line = _line(memory)
-            length = len(BLOCK_HEADER) + sum(len(x) + 1 for x in (*lines, line))
-            if memory.id not in seen and length <= limit:
+        def add(id_: int, kind: str, text: str, project: str | None, limit: int) -> None:
+            nonlocal used
+            label = f"{kind}, {' '.join(project.split())}" if project else kind
+            line = f"- ({label}) {' '.join(text.split())}"
+            length = used + len(line) + 1
+            if id_ not in seen and length <= limit:
                 lines.append(line)
-                seen.add(memory.id)
+                seen.add(id_)
+                used = length
 
         where, args = _scope(project)
-        with self._lock:
-            rows = self._conn().execute(
-                f"SELECT {_COLUMNS} FROM memories WHERE pinned = 1 AND {where}"
-                " ORDER BY updated DESC, id DESC", args,
-            ).fetchall()
+        with self._lock, closing(self._conn().execute(
+            f"SELECT id, kind, text, project FROM memories WHERE pinned = 1 AND {where}"
+            " ORDER BY updated DESC, id DESC", args,
+        )) as rows:
             for row in rows:
-                add(self._row(row), max_chars // 2)
+                if used + len("- () \n") > pin_limit:
+                    break
+                add(*row, pin_limit)
             for hit in self.recall(query, project=project, limit=20):
-                add(hit.memory, max_chars)
+                memory = hit.memory
+                add(memory.id, memory.kind, memory.text, memory.project, max_chars)
         return BLOCK_HEADER + "\n" + "\n".join(lines) if lines else ""
 
     def close(self) -> None:
