@@ -35,6 +35,7 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 | T25 | Permanent Quasar CLI | DONE | agent | documented terminal entry point |
 | T26 | Runtime acceptance | DONE | agent | controlled end-to-end verification |
 | T27 | Credential protection for outbound context | DONE | agent | known values excluded before provider dispatch; stored data preserved |
+| T28 | Free-only smoke dispatch | DONE | agent | paid targets skipped before key lookup and probing |
 
 Task specs live in `specs/T<id>.md`, tests in `tests/test_T<id>.py`.
 Frozen contracts live in `cassini/contracts.py`. `tests/test_contracts.py` and `tests/test_M0_acceptance.py` must always stay green.

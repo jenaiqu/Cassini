@@ -8,7 +8,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cassini.config import ConfigError, MissingKeyError, load_config  # noqa: E402
+from cassini.config import Config, ConfigError, MissingKeyError, load_config  # noqa: E402
 from cassini.contracts import ChatMessage, ModelRequest, Provider  # noqa: E402
 from cassini.openai_provider import OpenAICompatProvider  # noqa: E402
 
@@ -55,6 +55,19 @@ def format_line(result: SmokeResult) -> str:
     return " ".join(line.splitlines())
 
 
+def _adapter(config: Config, name: str) -> tuple[Provider, str | None] | None:
+    settings = config.providers[name]
+    if settings.paid:
+        print(f"SKIP {name} paid inference is disabled")
+        return None
+    try:
+        key = config.api_key(name)
+    except MissingKeyError:
+        print(f"SKIP {name} no key in env")
+        return None
+    return OpenAICompatProvider(name, settings.base_url, key, timeout=settings.timeout), key
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Probe configured model targets.")
     parser.add_argument("--role")
@@ -74,15 +87,7 @@ def main() -> int:
     for target in targets:
         name = target.provider
         if name not in providers:
-            try:
-                key = config.api_key(name)
-            except MissingKeyError:
-                print(f"SKIP {name} no key in env")
-                providers[name] = None
-            else:
-                settings = config.providers[name]
-                adapter = OpenAICompatProvider(name, settings.base_url, key, timeout=settings.timeout)
-                providers[name] = adapter, key
+            providers[name] = _adapter(config, name)
         if providers[name] is not None:
             provider, key = providers[name]
             result = smoke_target(provider, target.model)
