@@ -111,5 +111,11 @@ def clean_limit(limit: object, maximum: int) -> int:
 
 def query_words(query: str) -> list[str]:
     """Distinct search words, stopwords removed, at most MAX_QUERY_WORDS, in query order."""
-    words = (w for w in _WORD.findall(query.casefold()) if w not in _STOPWORDS)
-    return list(dict.fromkeys(words))[:MAX_QUERY_WORDS]
+    words: dict[str, None] = {}
+    for match in _WORD.finditer(query.casefold()):
+        word = match.group()
+        if word not in _STOPWORDS:
+            words[word] = None
+            if len(words) == MAX_QUERY_WORDS:
+                break
+    return list(words)
