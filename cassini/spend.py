@@ -1,10 +1,15 @@
 """Spend guard: paid providers are blocked unless the owner set a cap for them."""
 from __future__ import annotations
 
+from sys import float_info
 from types import MappingProxyType
 from typing import Mapping
 
 from cassini.contracts import Decision
+
+
+def _valid_amount(value: float) -> bool:
+    return type(value) in (int, float) and 0 <= value <= float_info.max
 
 
 class SpendGuard:
@@ -21,18 +26,18 @@ class SpendGuard:
         return self._spent.get(provider, 0.0)
 
     def check(self, provider: str, cost_usd: float) -> Decision:
-        if cost_usd < 0:
-            raise ValueError("cost must not be negative")
+        if not _valid_amount(cost_usd):
+            raise ValueError("cost must be a finite nonnegative number")
         if provider not in self._paid:
             return Decision.DENY
         if not self._paid[provider]:
             return Decision.ALLOW if cost_usd == 0 else Decision.DENY
         cap = self._caps.get(provider)
-        if cap is None or self.spent(provider) + cost_usd > cap:
+        if cap is None or not _valid_amount(cap) or self.spent(provider) + cost_usd > cap:
             return Decision.DENY
         return Decision.ALLOW
 
     def record(self, provider: str, cost_usd: float) -> None:
-        if cost_usd < 0 or provider not in self._paid:
+        if not _valid_amount(cost_usd) or provider not in self._paid:
             raise ValueError("invalid spend record")
         self._spent[provider] = self.spent(provider) + cost_usd

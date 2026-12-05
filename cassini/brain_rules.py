@@ -68,6 +68,7 @@ def clean_project(project: object) -> str | None:
         return None
     if not isinstance(project, str) or not project.strip() or len(project.strip()) > 60:
         raise BrainError("project must be 1 to 60 characters")
+    refuse_secrets(project)
     return project.strip().lower()
 
 
@@ -84,6 +85,7 @@ def clean_tags(tags: object) -> tuple[str, ...]:
     for tag in tags:
         if not isinstance(tag, str) or not _TAG.fullmatch(tag.strip().lower()):
             raise BrainError("each tag must be 1 to 40 letters, digits, _ or -")
+        refuse_secrets(tag)
         if (tag := tag.strip().lower()) not in clean:
             clean.append(tag)
     return tuple(clean)
