@@ -32,9 +32,12 @@ class ConversationStore:
         self.get(conversation_id)
         return self._log.append(conversation_id, "request", {"text": request}).seq
 
-    def finish(self, conversation_id: str, turn_id: int, *, reply: str | None = None) -> None:
+    def finish(
+        self, conversation_id: str, turn_id: int, *, reply: str | None = None,
+        diagnostics: dict[str, int | float] | None = None,
+    ) -> None:
         kind = "failed" if reply is None else "completed"
-        self._log.append(conversation_id, kind, {"turn": turn_id, "reply": reply})
+        self._log.append(conversation_id, kind, {"turn": turn_id, "reply": reply, "context": diagnostics})
 
     def history(self, conversation_id: str, limit: int = 20) -> list[Turn]:
         self.get(conversation_id)

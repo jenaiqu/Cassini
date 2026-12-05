@@ -31,7 +31,7 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 | T21 | Persistent conversation state | DONE | agent | durable scoped history and interrupted state |
 | T22 | Context management | DONE | agent | bounded context with intact mandatory messages |
 | T23 | Second-brain integration | DONE | agent | scoped recall and explicit memory operations |
-| T24 | Integrated intelligence runtime | WAITING | agent | free-only lifecycle with visible failures |
+| T24 | Integrated intelligence runtime | DONE | agent | free-only lifecycle with visible failures |
 | T25 | Permanent Quasar CLI | WAITING | agent | documented terminal entry point |
 | T26 | Runtime acceptance | WAITING | agent | controlled end-to-end verification |
 

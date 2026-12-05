@@ -1,0 +1,198 @@
+from collections.abc import Callable
+from contextlib import ExitStack
+from dataclasses import asdict, replace
+from pathlib import Path
+from threading import RLock
+from typing import Self
+
+from cassini.brain import SqliteBrain
+from cassini.brain_rules import clean_project, refuse_secrets
+from cassini.config import Config, MissingKeyError, ProviderConfig
+from cassini.contracts import ModelResponse, Provider, ProviderError
+from cassini.conversations import ConversationStore
+from cassini.gateway import AllTargetsFailed, Gateway
+from cassini.ledger import UsageLedger
+from cassini.openai_provider import OpenAICompatProvider
+from cassini.ratelimit import RateLimiter
+from cassini.runtime_context import capacity, memory_budget, prepare
+from cassini.runtime_contracts import (
+    Conversation, Interaction, Outcome, RuntimeError, Turn,
+)
+from cassini.runtime_memory import recall_context
+from cassini.spend import SpendGuard
+
+ProviderFactory = Callable[[ProviderConfig, str | None], Provider]
+
+
+def _provider(settings: ProviderConfig, key: str | None) -> Provider:
+    return OpenAICompatProvider(settings.name, settings.base_url, key, timeout=settings.timeout)
+
+
+class Quasar:
+    def __init__(
+        self, data_dir: Path, config: Config | None = None,
+        *, provider_factory: ProviderFactory = _provider,
+    ) -> None:
+        self._lock = RLock()
+        self._closed = False
+        self._keys: set[str] = set()
+        with ExitStack() as stack:
+            data_dir.mkdir(parents=True, exist_ok=True)
+            self._store = stack.enter_context(ConversationStore(data_dir / "conversations.db"))
+            self.memory = stack.enter_context(SqliteBrain(data_dir / "brain.db"))
+            self._ledger = stack.enter_context(UsageLedger(data_dir / "usage.db"))
+            self._config, self._gateway = self._routing(config, provider_factory)
+            self._resources = stack.pop_all()
+
+    def _routing(
+        self, config: Config | None, factory: ProviderFactory,
+    ) -> tuple[Config, Gateway]:
+        providers = {}
+        settings = {}
+        for name, provider in config.providers.items() if config else ():
+            if provider.paid:
+                continue
+            try:
+                key = config.api_key(name)
+            except MissingKeyError:
+                continue
+            if key:
+                self._keys.add(key)
+            providers[name] = factory(provider, key)
+            settings[name] = provider
+        roles = {
+            name: tuple(target for target in targets if target.provider in settings)
+            for name, targets in (config.roles.items() if config else ())
+        }
+        free = Config(settings, roles)
+        return free, Gateway(
+            free, providers, RateLimiter.from_config(free), self._ledger,
+            SpendGuard(dict.fromkeys(settings, False)),
+        )
+
+    def _ensure_open(self) -> None:
+        if self._closed:
+            raise RuntimeError("Quasar is closed.")
+
+    def conversations(self) -> list[Conversation]:
+        with self._lock:
+            self._ensure_open()
+            return self._store.conversations()
+
+    def history(self, conversation_id: str, limit: int = 20) -> list[Turn]:
+        with self._lock:
+            self._ensure_open()
+            return self._store.history(conversation_id, limit)
+
+    def status(self) -> dict[str, object]:
+        with self._lock:
+            self._ensure_open()
+            return {
+                "conversations": len(self._store.conversations()),
+                "memories": self.memory.count(),
+                "available_roles": sorted(name for name, targets in self._config.roles.items() if targets),
+                "ledger_errors": self._gateway.ledger_errors,
+            }
+
+    def _validate(self, turn: Interaction) -> None:
+        if not isinstance(turn.text, str) or not turn.text.strip():
+            raise RuntimeError("A nonempty request is required.")
+        if not isinstance(turn.role, str) or not turn.role.strip():
+            raise RuntimeError("A role is required.")
+        if type(turn.max_tokens) is not int or turn.max_tokens < 1:
+            raise RuntimeError("max_tokens must be a positive integer.")
+        if turn.temperature is not None and (
+            type(turn.temperature) not in (int, float) or not 0 <= turn.temperature <= 2
+        ):
+            raise RuntimeError("temperature must be between 0 and 2.")
+        clean_project(turn.project)
+        if any(key in turn.text or key in (turn.project or "") for key in self._keys):
+            raise RuntimeError("The interaction contains a configured credential.")
+        refuse_secrets(turn.text)
+
+    def _start(self, turn: Interaction) -> tuple[Conversation, list[Turn], int]:
+        project = clean_project(turn.project)
+        if turn.conversation_id is None:
+            conversation = self._store.create(project)
+            history = []
+        else:
+            conversation = self._store.get(turn.conversation_id)
+            if project is not None and project != conversation.project:
+                raise RuntimeError("The conversation belongs to a different project scope.")
+            history = self._store.history(conversation.id)
+        return conversation, history, self._store.start(conversation.id, turn.text)
+
+    def _infer(self, turn: Interaction, conversation: Conversation, history: list[Turn]) -> Outcome:
+        targets = self._config.roles.get(turn.role, ())
+        if not targets:
+            return Outcome(conversation.id, error="no_free_target")
+        try:
+            cap = capacity(turn, tuple(target.context_limit for target in targets))
+        except RuntimeError:
+            return Outcome(conversation.id, error="context_capacity")
+        try:
+            memory, memory_ms = recall_context(
+                self.memory, turn.text, conversation.project, memory_budget(turn, cap),
+            )
+        except Exception:
+            return Outcome(conversation.id, error="memory_unavailable")
+        request, stats = prepare(turn, history, cap, memory, memory_ms)
+        try:
+            response = self._gateway.complete(request, task_id=conversation.id)
+        except AllTargetsFailed as exc:
+            context_only = exc.attempts and all(
+                item.reason == "request_too_large" for item in exc.attempts
+            )
+            error = "context_capacity" if context_only else "targets_exhausted"
+            return Outcome(conversation.id, error=error, retry_after=exc.retry_after, context=stats)
+        except ProviderError:
+            return Outcome(conversation.id, error="provider_failed", context=stats)
+        except Exception:
+            return Outcome(conversation.id, error="inference_unavailable", context=stats)
+        if not isinstance(response, ModelResponse) or not isinstance(response.text, str):
+            return Outcome(conversation.id, error="invalid_response", context=stats)
+        if not response.text.strip():
+            return Outcome(conversation.id, error="invalid_response", context=stats)
+        response = replace(
+            response, text=self._redact(response.text),
+            finish_reason=self._redact(response.finish_reason) if response.finish_reason else None,
+        )
+        return Outcome(conversation.id, response=response, context=stats)
+
+    def _redact(self, text: str) -> str:
+        for key in sorted(self._keys, key=len, reverse=True):
+            text = text.replace(key, "[redacted]")
+        return text
+
+    def submit(self, interaction: Interaction) -> Outcome:
+        with self._lock:
+            self._ensure_open()
+            self._validate(interaction)
+            try:
+                conversation, history, turn_id = self._start(interaction)
+            except (RuntimeError, ValueError):
+                raise
+            except Exception:
+                raise RuntimeError("Could not save the incoming interaction.") from None
+            outcome = self._infer(interaction, conversation, history)
+            try:
+                self._store.finish(
+                    conversation.id, turn_id,
+                    reply=outcome.response.text if outcome.response else None,
+                    diagnostics=asdict(outcome.context) if outcome.context else None,
+                )
+            except Exception:
+                return replace(outcome, persistence_error=True)
+            return outcome
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+            self._resources.close()
+
+    def __enter__(self) -> Self:
+        self._ensure_open()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
