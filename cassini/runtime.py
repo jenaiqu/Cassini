@@ -28,6 +28,25 @@ def _provider(settings: ProviderConfig, key: str | None) -> Provider:
     return OpenAICompatProvider(settings.name, settings.base_url, key, timeout=settings.timeout)
 
 
+def _private_directory(path: Path) -> None:
+    try:
+        path.mkdir(mode=0o700, exist_ok=True)
+    except FileNotFoundError:
+        if path == path.parent:
+            raise
+        _private_directory(path.parent)
+        path.mkdir(mode=0o700, exist_ok=True)
+
+
+def _private_database(path: Path) -> Path:
+    try:
+        path.touch(mode=0o600, exist_ok=False)
+    except FileExistsError:
+        if not path.exists():
+            raise
+    return path
+
+
 class Quasar:
     def __init__(
         self, data_dir: Path, config: Config | None = None,
@@ -37,10 +56,10 @@ class Quasar:
         self._closed = False
         self._keys: set[str] = set()
         with ExitStack() as stack:
-            data_dir.mkdir(parents=True, exist_ok=True)
-            self._store = stack.enter_context(ConversationStore(data_dir / "conversations.db"))
-            self.memory = stack.enter_context(SqliteBrain(data_dir / "brain.db"))
-            self._ledger = stack.enter_context(UsageLedger(data_dir / "usage.db"))
+            _private_directory(data_dir)
+            self._store = stack.enter_context(ConversationStore(_private_database(data_dir / "conversations.db")))
+            self.memory = stack.enter_context(SqliteBrain(_private_database(data_dir / "brain.db")))
+            self._ledger = stack.enter_context(UsageLedger(_private_database(data_dir / "usage.db")))
             self._config, self._gateway = self._routing(config, provider_factory)
             self._resources = stack.pop_all()
 
