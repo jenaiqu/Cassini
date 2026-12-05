@@ -27,6 +27,13 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 | T17 | Brain hardening                          | DONE    | agent     | two brains on one file, bad paths, wider secret filter, query cap, oversized pinned notes |
 | T18 | Hardening: dropped connections, 413/403, more secret shapes | DONE | agent     | adapter fails over on http.client errors; 413 fails over; 403 never cools down; brain refuses 3 more secret shapes |
 | T19 | Permission broker hardening                                  | DONE | architect | every spelling of a hard limit is denied; unknown touches fail closed; empty touches unchanged (Codex copies files)   |
+| T20 | Runtime contracts and lifecycle | DONE | agent | immutable records and runtime protocol |
+| T21 | Persistent conversation state | WAITING | agent | durable scoped history and interrupted state |
+| T22 | Context management | WAITING | agent | bounded context with intact mandatory messages |
+| T23 | Second-brain integration | WAITING | agent | scoped recall and explicit memory operations |
+| T24 | Integrated intelligence runtime | WAITING | agent | free-only lifecycle with visible failures |
+| T25 | Permanent Quasar CLI | WAITING | agent | documented terminal entry point |
+| T26 | Runtime acceptance | WAITING | agent | controlled end-to-end verification |
 
 Task specs live in `specs/T<id>.md`, tests in `tests/test_T<id>.py`.
 Frozen contracts live in `cassini/contracts.py`. `tests/test_contracts.py` and `tests/test_M0_acceptance.py` must always stay green.
