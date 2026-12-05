@@ -1,13 +1,15 @@
 import json
 import math
 from collections.abc import Callable, Mapping
-from http.client import HTTPException
+from http.client import HTTPException, IncompleteRead
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, OpenerDirector, ProxyHandler, Request, build_opener
 
 from cassini.config import is_loopback_host
 from cassini.contracts import ModelRequest, ModelResponse, ProviderError, RateLimitError, Usage
+
+MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -24,13 +26,13 @@ def _opener(url: str) -> OpenerDirector:
 def urllib_transport(
     url: str, headers: Mapping[str, str], body: bytes, timeout: float
 ) -> tuple[int, bytes]:
-    request = Request(url, data=body, headers=dict(headers), method="POST")
-    try:
-        with _opener(url).open(request, timeout=timeout) as response:
-            return response.status, response.read()
-    except HTTPError as error:
-        with error:
-            return error.code, error.read()
+    status, data, _ = urllib_transport_with_headers(url, headers, body, timeout)
+    return status, data
+
+
+def _check_response_size(body: bytes) -> None:
+    if len(body) > MAX_RESPONSE_BYTES:
+        raise ProviderError("Provider response exceeded the size limit.", retryable=False)
 
 
 def urllib_transport_with_headers(
@@ -38,15 +40,15 @@ def urllib_transport_with_headers(
 ) -> tuple[int, bytes, dict[str, str]]:
     request = Request(url, data=body, headers=dict(headers), method="POST")
     try:
-        with _opener(url).open(request, timeout=timeout) as response:
-            return response.status, response.read(), {
-                name.lower(): value for name, value in response.headers.items()
-            }
+        response = _opener(url).open(request, timeout=timeout)
     except HTTPError as error:
-        with error:
-            return error.code, error.read(), {
-                name.lower(): value for name, value in error.headers.items()
-            }
+        response = error
+    with response:
+        data = response.read(MAX_RESPONSE_BYTES + 1)
+        _check_response_size(data)
+        if remaining := getattr(response, "length", None):
+            raise IncompleteRead(data, remaining)
+        return response.status, data, {name.lower(): value for name, value in response.headers.items()}
 
 
 def _retry_after(headers: Mapping[str, str]) -> float | None:
@@ -119,6 +121,7 @@ class OpenAICompatProvider:
         except (OSError, HTTPException) as exc:
             message = f"provider transport failed: {type(exc).__name__}"
             raise ProviderError(self._redact(message), retryable=True) from None
+        _check_response_size(body)
         retry_after = _retry_after(response_headers[0]) if status != 200 and response_headers else None
         if status == 429:
             raise RateLimitError(self._error_message(status, body), retry_after=retry_after)
@@ -136,7 +139,7 @@ class OpenAICompatProvider:
             text = choice["message"]["content"]
             if not isinstance(text, str):
                 raise ValueError("content must be a string")
-        except (IndexError, KeyError, TypeError, ValueError):
+        except (IndexError, KeyError, RecursionError, TypeError, ValueError):
             raise ProviderError(self._error_message(200, body), retryable=True, status=200) from None
         counts = document.get("usage")
         if not isinstance(counts, dict):
