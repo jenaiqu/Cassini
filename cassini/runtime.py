@@ -107,7 +107,7 @@ class Quasar:
         with self._lock:
             self._ensure_open()
             return {
-                "conversations": len(self._store.conversations()),
+                "conversations": self._store.count(),
                 "memories": self.memory.count(),
                 "available_roles": sorted(name for name, targets in self._config.roles.items() if targets),
                 "ledger_errors": self._gateway.ledger_errors,

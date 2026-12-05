@@ -2,10 +2,17 @@ from pathlib import Path
 from typing import Self
 from uuid import uuid4
 
+from cassini.contracts import Event
 from cassini.eventlog import EventLog
 from cassini.runtime_contracts import Conversation, RuntimeError, Turn
 
 VERSION = 1
+
+
+def _project(event: Event) -> str | None:
+    if event.kind != "conversation" or event.data.get("version") != VERSION:
+        raise RuntimeError("Unsupported conversation format.")
+    return event.data["project"]
 
 
 class ConversationStore:
@@ -21,12 +28,17 @@ class ConversationStore:
         event = self._log.first(conversation_id)
         if event is None:
             raise RuntimeError("Unknown conversation.")
-        if event.kind != "conversation" or event.data.get("version") != VERSION:
-            raise RuntimeError("Unsupported conversation format.")
-        return Conversation(conversation_id, event.data["project"])
+        return Conversation(conversation_id, _project(event))
 
     def conversations(self) -> list[Conversation]:
         return [self.get(task_id) for task_id in self._log.tasks()]
+
+    def count(self) -> int:
+        count = 0
+        for header in self._log.first_events():
+            _project(header)
+            count += 1
+        return count
 
     def start(self, conversation_id: str, request: str) -> int:
         self.get(conversation_id)

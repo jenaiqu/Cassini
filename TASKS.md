@@ -39,6 +39,7 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 | T29 | Direct loopback inference transport | DONE | agent | loopback bypasses proxies while remote routing and auth are preserved |
 | T30 | Private new runtime storage | DONE | agent | new POSIX directories, databases and sidecars private; existing modes preserved |
 | T31 | Bound HTTP response reads | DONE | agent | 8 MiB bound across both transport formats; oversized responses do not fail over |
+| T32 | Count conversations with one header scan | DONE | agent | bounded status queries while preserving header validation |
 
 Task specs live in `specs/T<id>.md`, tests in `tests/test_T<id>.py`.
 Frozen contracts live in `cassini/contracts.py`. `tests/test_contracts.py` and `tests/test_M0_acceptance.py` must always stay green.

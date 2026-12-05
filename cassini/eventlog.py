@@ -1,7 +1,8 @@
 import json
 import re
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from types import TracebackType
@@ -12,6 +13,10 @@ from cassini.contracts import Event
 
 class EventLogError(ValueError):
     pass
+
+
+def _event(row: tuple[Any, ...]) -> Event:
+    return Event(*row[:5], json.loads(row[5]))
 
 
 class EventLog:
@@ -80,7 +85,19 @@ class EventLog:
             "SELECT id, task_id, seq, ts, kind, data FROM events WHERE task_id = ? ORDER BY seq LIMIT 1",
             (task_id,),
         ).fetchone()
-        return Event(*row[:5], json.loads(row[5])) if row else None
+        return _event(row) if row else None
+
+    def first_events(self) -> Iterator[Event]:
+        with closing(self._connection().execute("""
+            SELECT e.id, e.task_id, e.seq, e.ts, e.kind, e.data
+            FROM (
+                SELECT task_id, MIN(seq) AS seq, MIN(id) AS first_id
+                FROM events GROUP BY task_id
+            ) AS tasks JOIN events e USING (task_id, seq)
+            ORDER BY tasks.first_id
+        """)) as rows:
+            for row in rows:
+                yield _event(row)
 
     def replay(self, task_id: str, *, limit: int | None = None) -> list[Event]:
         db = self._connection()
@@ -94,10 +111,7 @@ class EventLog:
                 "SELECT id, task_id, seq, ts, kind, data FROM events WHERE task_id = ?"
                 " ORDER BY seq DESC LIMIT ?", (task_id, limit),
             ).fetchall())
-        return [
-            Event(event_id, task, seq, ts, kind, json.loads(payload))
-            for event_id, task, seq, ts, kind, payload in rows
-        ]
+        return [_event(row) for row in rows]
 
     def tasks(self) -> list[str]:
         rows = self._connection().execute("SELECT task_id FROM events GROUP BY task_id ORDER BY MIN(id)")
