@@ -3,8 +3,10 @@ import math
 from collections.abc import Callable, Mapping
 from http.client import HTTPException
 from urllib.error import HTTPError
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, OpenerDirector, ProxyHandler, Request, build_opener
 
+from cassini.config import is_loopback_host
 from cassini.contracts import ModelRequest, ModelResponse, ProviderError, RateLimitError, Usage
 
 
@@ -13,12 +15,18 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def _opener(url: str) -> OpenerDirector:
+    if is_loopback_host(urlsplit(url).hostname or ""):
+        return build_opener(ProxyHandler({}), _NoRedirect())
+    return build_opener(_NoRedirect())
+
+
 def urllib_transport(
     url: str, headers: Mapping[str, str], body: bytes, timeout: float
 ) -> tuple[int, bytes]:
     request = Request(url, data=body, headers=dict(headers), method="POST")
     try:
-        with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
+        with _opener(url).open(request, timeout=timeout) as response:
             return response.status, response.read()
     except HTTPError as error:
         with error:
@@ -30,7 +38,7 @@ def urllib_transport_with_headers(
 ) -> tuple[int, bytes, dict[str, str]]:
     request = Request(url, data=body, headers=dict(headers), method="POST")
     try:
-        with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
+        with _opener(url).open(request, timeout=timeout) as response:
             return response.status, response.read(), {
                 name.lower(): value for name, value in response.headers.items()
             }

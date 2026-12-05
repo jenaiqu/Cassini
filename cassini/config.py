@@ -50,7 +50,7 @@ class Config:
         return key
 
 
-def _loopback(host: str) -> bool:
+def is_loopback_host(host: str) -> bool:
     if host == "localhost":
         return True
     try:
@@ -70,7 +70,7 @@ def _provider_endpoint(name: str, base_url: object) -> tuple[str, bool]:
         raise ConfigError(f"{name}: invalid base_url") from None
     if not host or url.username is not None or url.password is not None:
         raise ConfigError(f"{name}: base_url requires a host and no credentials")
-    local = _loopback(host)
+    local = is_loopback_host(host)
     if url.scheme != "https" and not (url.scheme == "http" and local):
         raise ConfigError(f"{name}: base_url must use HTTPS or local HTTP")
     return base_url, local
