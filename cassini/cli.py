@@ -1,0 +1,212 @@
+import argparse
+import json
+import sqlite3
+import sys
+from dataclasses import asdict
+from pathlib import Path
+
+from cassini import __version__
+from cassini.brain_contracts import BrainError
+from cassini.config import Config, ConfigError, load_config
+from cassini.runtime import Quasar
+from cassini.runtime_contracts import Interaction, Outcome, RuntimeError
+
+
+def _generation(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--role", default="chat")
+    parser.add_argument("--project")
+    parser.add_argument("--max-tokens", type=int, default=256)
+
+
+def _memory_options(commands: argparse.ArgumentParser) -> None:
+    sub = commands.add_subparsers(dest="action", required=True)
+    remember = sub.add_parser("remember", help="Save an explicit memory")
+    remember.add_argument("text")
+    remember.add_argument("--kind", default="note")
+    remember.add_argument("--project")
+    remember.add_argument("--tag", action="append", default=[])
+    remember.add_argument("--pinned", action="store_true")
+    search = sub.add_parser("search", help="Search memory")
+    search.add_argument("query")
+    search.add_argument("--project")
+    listing = sub.add_parser("list", help="List recent memories")
+    listing.add_argument("--project")
+    for name in ("get", "update", "forget"):
+        command = sub.add_parser(name, help=f"{name.capitalize()} a memory by ID")
+        command.add_argument("id", type=int)
+        if name == "update":
+            command.add_argument("--text")
+            tags = command.add_mutually_exclusive_group()
+            tags.add_argument("--tag", action="append")
+            tags.add_argument("--clear-tags", action="store_true")
+            command.add_argument("--pinned", action=argparse.BooleanOptionalAction)
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="quasar", description="Quasar personal intelligence runtime")
+    home = Path.home() / ".quasar"
+    parser.add_argument("--data-dir", type=Path, default=home / "data")
+    parser.add_argument("--config", type=Path, default=home / "cassini.toml")
+    commands = parser.add_subparsers(dest="command", required=True)
+    ask = commands.add_parser("ask", help="Send one request")
+    ask.add_argument("text")
+    ask.add_argument("--conversation")
+    _generation(ask)
+    chat = commands.add_parser("chat", help="Start an interactive conversation")
+    chat.add_argument("--conversation")
+    _generation(chat)
+    conversations = commands.add_parser("conversations", help="Inspect or resume a conversation")
+    sub = conversations.add_subparsers(dest="action", required=True)
+    sub.add_parser("list", help="List conversation IDs")
+    sub.add_parser("show", help="Print recent turns").add_argument("conversation")
+    resume = sub.add_parser("resume", help="Resume interactive chat")
+    resume.add_argument("conversation")
+    _generation(resume)
+    _memory_options(commands.add_parser("memory", help="Manage persistent memory"))
+    models = commands.add_parser("models", help="Inspect configured model targets")
+    models.add_subparsers(dest="action", required=True).add_parser("list")
+    commands.add_parser("status", help="Show local runtime status")
+    commands.add_parser("diagnostics", help="Show runtime and database information")
+    commands.add_parser("version", help="Print the application version")
+    return parser
+
+
+def _json(value: object) -> None:
+    print(json.dumps(value, ensure_ascii=False))
+
+
+def _memory(runtime: Quasar, args: argparse.Namespace) -> int:
+    brain = runtime.memory
+    action = args.action
+    if action == "remember":
+        _json(asdict(brain.remember(
+            args.text, kind=args.kind, project=args.project, tags=args.tag, pinned=args.pinned,
+        )))
+    elif action == "search":
+        _json([asdict(hit) for hit in brain.recall(args.query, project=args.project)])
+    elif action == "list":
+        _json([asdict(item) for item in brain.list_memories(project=args.project)])
+    elif action == "update":
+        _json(asdict(brain.update(
+            args.id, text=args.text, tags=[] if args.clear_tags else args.tag, pinned=args.pinned,
+        )))
+    elif action == "forget":
+        removed = brain.forget(args.id)
+        _json({"id": args.id, "forgotten": removed})
+        return 0 if removed else 1
+    else:
+        item = brain.get(args.id)
+        _json(asdict(item) if item else None)
+        return 0 if item else 1
+    return 0
+
+
+def _terminal_text(text: str) -> str:
+    return "".join(c for c in text if c in "\n\t" or 32 <= ord(c) < 127 or ord(c) >= 160)
+
+
+def _emit(result: Outcome) -> int:
+    if result.response is not None:
+        print(_terminal_text(result.response.text))
+        if result.response.finish_reason == "length":
+            print("The model reached its output limit.", file=sys.stderr)
+    if result.error:
+        messages = {
+            "no_free_target": "No free provider is available for this role. Check config and credentials.",
+            "context_capacity": "No model target can fit the request.",
+            "targets_exhausted": "All model targets failed or are on cooldown.",
+            "provider_failed": "A provider rejected the request.",
+            "memory_unavailable": "Could not read the local memory database.",
+            "inference_unavailable": "Inference failed.",
+            "invalid_response": "The model returned an invalid or empty reply.",
+        }
+        print(messages[result.error], file=sys.stderr)
+    if result.retry_after is not None:
+        print(f"Suggested retry in {result.retry_after:.1f} seconds.", file=sys.stderr)
+    if result.persistence_error:
+        print("Could not save the outcome. The request may appear incomplete.", file=sys.stderr)
+    return 1 if result.error or result.persistence_error else 0
+
+
+def _interaction(args: argparse.Namespace, text: str) -> Interaction:
+    return Interaction(text, args.role, args.conversation, args.project, args.max_tokens)
+
+
+def _chat(runtime: Quasar, args: argparse.Namespace) -> int:
+    if args.conversation:
+        for turn in runtime.history(args.conversation):
+            print(_terminal_text(f"You: {turn.request}"))
+            print(_terminal_text(f"Quasar: {turn.reply}") if turn.reply is not None else f"[{turn.status}]")
+    while True:
+        try:
+            text = input("You: ")
+        except EOFError:
+            return 0
+        if not text.strip():
+            continue
+        result = runtime.submit(_interaction(args, text))
+        if args.conversation is None:
+            print(f"Conversation: {result.conversation_id}", file=sys.stderr)
+        args.conversation = result.conversation_id
+        _emit(result)
+
+
+def _models(config: Config | None) -> int:
+    _json({
+        "roles": {name: [asdict(target) for target in targets]
+                  for name, targets in config.roles.items()} if config else {},
+        "providers": {
+            name: {"paid": item.paid, "keyless": item.api_key_env is None, "timeout": item.timeout}
+            for name, item in config.providers.items()
+        } if config else {},
+    })
+    return 0
+
+
+def _dispatch(runtime: Quasar, args: argparse.Namespace) -> int:
+    if args.command == "ask":
+        result = runtime.submit(_interaction(args, args.text))
+        print(f"Conversation: {result.conversation_id}", file=sys.stderr)
+        return _emit(result)
+    if args.command == "chat" or getattr(args, "action", None) == "resume":
+        return _chat(runtime, args)
+    if args.command == "memory":
+        return _memory(runtime, args)
+    if args.command == "conversations":
+        records = (runtime.conversations() if args.action == "list"
+                   else runtime.history(args.conversation))
+        _json([asdict(item) for item in records])
+        return 0
+    status = runtime.status()
+    if args.command == "diagnostics":
+        status.update(python=sys.version.split()[0], sqlite=sqlite3.sqlite_version)
+    _json(status)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    if args.command == "version":
+        print(f"Quasar {__version__}")
+        return 0
+    try:
+        needs_config = args.command in {"ask", "chat", "models", "status", "diagnostics"} or (
+            getattr(args, "action", None) == "resume"
+        )
+        config = load_config(args.config) if needs_config and args.config.exists() else None
+        if args.command == "models":
+            return _models(config)
+        with Quasar(args.data_dir, config) as runtime:
+            return _dispatch(runtime, args)
+    except KeyboardInterrupt:
+        print("Interrupted.", file=sys.stderr)
+        return 130
+    except RuntimeError as exc:
+        print(str(exc), file=sys.stderr)
+    except ConfigError:
+        print("Could not load the model configuration.", file=sys.stderr)
+    except BrainError:
+        print("Memory operation rejected. Check the memory input and database.", file=sys.stderr)
+    except (OSError, sqlite3.Error, ValueError):
+        print("Could not complete the local operation. Check the input and data directory.", file=sys.stderr)
+    return 1
