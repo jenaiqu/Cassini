@@ -49,6 +49,7 @@ class Outcome:
     retry_after: float | None = None
     context: ContextStats | None = None
     persistence_error: bool = False
+    ledger_errors: int = 0
 
 
 class Runtime(Protocol):

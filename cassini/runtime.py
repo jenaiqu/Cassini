@@ -174,7 +174,9 @@ class Quasar:
                 raise
             except Exception:
                 raise RuntimeError("Could not save the incoming interaction.") from None
+            previous_errors = self._gateway.ledger_errors
             outcome = self._infer(interaction, conversation, history)
+            outcome = replace(outcome, ledger_errors=self._gateway.ledger_errors - previous_errors)
             try:
                 self._store.finish(
                     conversation.id, turn_id,

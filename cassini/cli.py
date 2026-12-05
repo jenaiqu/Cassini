@@ -123,9 +123,11 @@ def _emit(result: Outcome) -> int:
         print(messages[result.error], file=sys.stderr)
     if result.retry_after is not None:
         print(f"Suggested retry in {result.retry_after:.1f} seconds.", file=sys.stderr)
+    if result.ledger_errors:
+        print("Could not record all model usage.", file=sys.stderr)
     if result.persistence_error:
         print("Could not save the outcome. The request may appear incomplete.", file=sys.stderr)
-    return 1 if result.error or result.persistence_error else 0
+    return 1 if result.error or result.persistence_error or result.ledger_errors else 0
 
 
 def _interaction(args: argparse.Namespace, text: str) -> Interaction:
