@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from cassini.op_contracts import OperationError
-from cassini.op_execution import confirm_terminal
+from cassini.op_execution import confirm_terminal, require_private
 
 
 def _registration(service, config: Path) -> tuple[Path, str]:
@@ -45,6 +45,9 @@ def _state(path, expected):
 
 def native(service, config: Path, action: str) -> dict:
     path, expected = _registration(service,config)
+    if action != "startup-status":
+        require_private(service.ops.store)
+        _owner_directories(path)
     state = _state(path,expected)
     if action == "startup-status":
         return dict(state=state,automatic=bool(service.status()["automatic"]))
@@ -57,6 +60,9 @@ def native(service, config: Path, action: str) -> dict:
         raise OperationError("Enable Quasar automatic launch before installing a startup entry.")
     if not confirm_terminal(dict(path=str(path),action=action), "Review per-user desktop startup change"):
         raise OperationError("Owner declined startup registration change.")
+    _owner_directories(path)
+    if wanted == "registered" and not service.status()["automatic"]:
+        raise OperationError("Automatic launch approval changed.")
     if _state(path,expected) != state:
         raise OperationError("Startup entry changed during confirmation.")
     if wanted == "absent":
@@ -68,11 +74,21 @@ def native(service, config: Path, action: str) -> dict:
     return dict(state=wanted)
 
 
+def _owner_directories(path):
+    for directory in path.parents:
+        if directory.is_symlink():
+            raise OperationError("Startup directory is not owner controlled.")
+        if not directory.exists():
+            continue
+        info = directory.stat()
+        if (not directory.is_dir() or info.st_uid not in (0, os.geteuid())
+                or (info.st_mode & 0o022 and not info.st_mode & 0o1000)):
+            raise OperationError("Startup directory is not owner controlled.")
+
+
 def _write(path, expected):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    for directory in (path.parent, path.parent.parent):
-        if directory.is_symlink() or directory.stat().st_uid != os.geteuid() or directory.stat().st_mode & 0o022:
-            raise OperationError("Startup directory is not owner controlled.")
+    _owner_directories(path)
     with NamedTemporaryFile(mode="w",encoding="utf-8",dir=path.parent) as stream:
         stream.write(expected)
         stream.flush()

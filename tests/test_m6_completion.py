@@ -167,3 +167,20 @@ def test_reclaimed_queued_evidence_job_is_revised_under_current_grant(tmp_path,a
         assert [row["job"] for row in snapshot["checkpoint"]] == [first["id"],changed["id"]]
         obj = snapshot["checkpoint"][1]["objective"]
         assert inspect(bg.missions,"atlas",mission,"history",obj)[0]["reason"]=="stale_evidence_binding"
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux desktop startup adapter")
+def test_native_registration_preserves_conflicting_file(tmp_path,monkeypatch):
+    from cassini.native_startup import _registration
+
+    monkeypatch.setenv("XDG_CONFIG_HOME",str(tmp_path/"settings"))
+    with Quasar(tmp_path/"data") as rt:
+        bg = Background(rt.operations)
+        config = tmp_path/"cassini.toml"
+        entry,_ = _registration(bg,config)
+        entry.parent.mkdir(parents=True)
+        entry.write_text("owner-managed entry")
+        assert native(bg,config,"startup-status")["state"]=="conflict"
+        with pytest.raises(OperationError,match="different startup entry"):
+            native(bg,config,"remove-startup")
+        assert entry.read_text()=="owner-managed entry"
