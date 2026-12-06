@@ -30,6 +30,7 @@ def parse(argv: list[str], namespace: argparse.Namespace) -> argparse.Namespace:
             action.add_argument("grant")
         if name == "generate":
             action.add_argument("request")
+            action.add_argument("--plan")
         if name in ("advance","depend","revise","cancel","retain"):
             action.add_argument("objective")
         if name == "depend":
@@ -66,7 +67,7 @@ def command(ops, args: argparse.Namespace) -> int:
         case "suspend" | "resume" | "retire":
             result = service.set_state(*route, {"suspend":"suspended","resume":"active","retire":"revoked"}[args.action])
         case "generate":
-            result = generate(*context, args.grant, args.request)
+            result = generate(*context, args.grant, args.request, args.plan)
         case "advance":
             result = advance(*context, args.grant, args.objective)
         case "depend":

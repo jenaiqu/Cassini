@@ -125,3 +125,39 @@ def test_concurrent_revocation_before_claim_and_restore_binding(subject, tmp_pat
         advance(service,"atlas",key,grant,first)
     job = inspect(service,"atlas",key,"progress")[1]["job"]
     assert runtime.operations.records(job=job,project="atlas",view="attempts") == []
+
+
+def test_model_draft_can_propose_only_scoped_operations(subject):
+    import json
+
+    from cassini.op_planning import draft
+
+    runtime, service, _ = subject
+    key = service.create("atlas","Check multiplication","Verified receipt",[MATH])["id"]
+    grant = service.authorize("atlas",key)["id"]
+    for operand in (9,6):
+        proposal = {"v":1,"objective":"fixture","steps":[{"id":"s","cap":"math.multiply",
+                    "version":1,"args":{"a":operand,"b":7},"after":[]}]}
+        plan_id = draft(runtime.operations,uuid4().hex,json.dumps(proposal),project="atlas")["id"]
+        if operand == 9:
+            with pytest.raises(OperationError,match="approved workload"):
+                generate(service,"atlas",key,grant,uuid4().hex,plan_id)
+        else:
+            root = generate(service,"atlas",key,grant,uuid4().hex,plan_id)["id"]
+            assert advance(service,"atlas",key,grant,root)["result"] == {"value":42}
+
+
+def test_mission_schema_migrates_without_reinterpreting_legacy_objectives(subject):
+    runtime, service, _ = subject
+    key, grant, _, _, _ = arrange(subject)
+    with runtime.operations.store.transaction() as db:
+        db.execute("ALTER TABLE m5_objective DROP COLUMN initial_grant")
+        db.execute("DROP TABLE m5_meta")
+        db.execute("CREATE TABLE m5_meta(version INTEGER PRIMARY KEY CHECK(version=1))")
+        db.execute("INSERT INTO m5_meta VALUES(1)")
+    reopened = Missions(runtime.operations)
+    assert len(inspect(reopened,"atlas",key,"progress")) == 3
+    assert inspect(reopened,"atlas",key,"grants")[0]["id"] == grant
+    with runtime.operations.store.transaction(False) as db:
+        assert db.execute("SELECT version FROM m5_meta").fetchone()[0] == 2
+        assert not db.execute("PRAGMA foreign_key_check").fetchall()

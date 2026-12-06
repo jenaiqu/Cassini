@@ -8,7 +8,7 @@ from cassini.op_contracts import OperationError
 from cassini.op_store import private_store
 
 DDL = (
-    "CREATE TABLE m5_meta(version INTEGER PRIMARY KEY CHECK(version=1))",
+    "CREATE TABLE m5_meta(version INTEGER PRIMARY KEY CHECK(version=2))",
     """CREATE TABLE m5_mission(id TEXT PRIMARY KEY,owner TEXT NOT NULL,project TEXT NOT NULL,
        node TEXT NOT NULL,purpose TEXT NOT NULL,criteria TEXT NOT NULL,scope TEXT NOT NULL,
        state TEXT NOT NULL,created INTEGER NOT NULL)""",
@@ -17,7 +17,8 @@ DDL = (
        issued INTEGER NOT NULL,expires INTEGER NOT NULL,revoked INTEGER,previous TEXT REFERENCES m5_grant(id),
        binding TEXT NOT NULL,storage TEXT NOT NULL)""",
     """CREATE TABLE m5_objective(id TEXT PRIMARY KEY,mission TEXT NOT NULL REFERENCES m5_mission(id),
-       parent TEXT REFERENCES m5_objective(id),request TEXT NOT NULL,ordinal INTEGER NOT NULL,
+       parent TEXT REFERENCES m5_objective(id),initial_grant TEXT NOT NULL REFERENCES m5_grant(id),
+       request TEXT NOT NULL,ordinal INTEGER NOT NULL,
        rationale TEXT NOT NULL,created INTEGER NOT NULL,cancelled INTEGER,UNIQUE(mission,request,ordinal))""",
     """CREATE TABLE m5_revision(objective TEXT NOT NULL REFERENCES m5_objective(id),version INTEGER NOT NULL,
        item TEXT NOT NULL,reason TEXT NOT NULL,PRIMARY KEY(objective,version))""",
@@ -43,8 +44,14 @@ def install(store) -> None:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='m5_meta'").fetchone():
             for sql in DDL:
                 db.execute(sql)
-            db.execute("INSERT INTO m5_meta VALUES(1)")
-        if [row[0] for row in db.execute("SELECT version FROM m5_meta LIMIT 2")] != [1]:
+            db.execute("INSERT INTO m5_meta VALUES(2)")
+        versions = [row[0] for row in db.execute("SELECT version FROM m5_meta LIMIT 2")]
+        if versions == [1]:
+            db.execute("ALTER TABLE m5_objective ADD COLUMN initial_grant TEXT REFERENCES m5_grant(id)")
+            db.execute("DROP TABLE m5_meta")
+            db.execute(DDL[0])
+            db.execute("INSERT INTO m5_meta VALUES(2)")
+        elif versions != [2]:
             raise OperationError("Unsupported mission schema.")
 
 

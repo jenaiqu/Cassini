@@ -2,10 +2,12 @@
 import time
 
 from cassini.contracts import Mode
-from cassini.knowledge_types import encoded, identifier, read_json, screened, string
+from cassini.knowledge_types import digest, encoded, identifier, read_json, screened, string
 from cassini.mission_store import check_job, mission, new_id, record, valid_grant
 from cassini.missions import item
 from cassini.op_contracts import OperationError
+from cassini.op_plan import validate_plan
+from cassini.op_planning import describe
 from cassini.op_store import transition
 
 # This bounds interactive graph inspection. It is independent of grant usage.
@@ -24,37 +26,64 @@ def _version(db, key):
     return db.execute("SELECT * FROM m5_revision WHERE objective=? ORDER BY version DESC LIMIT 1", (key,)).fetchone()
 
 
-def generate(service, project: str, key: str, grant: str, request: str) -> dict:
-    """Decompose the approved local workload into one objective and bounded children."""
+def _workload(service, row, plan_id):
+    scope = read_json(row["scope"])
+    if plan_id is None:
+        return [(entry, (i-1,) if i else ()) for i, entry in enumerate(scope)]
+    proposal = describe(service.ops, plan_id, project=row["project"])
+    if proposal["state"] != "draft":
+        raise OperationError("A validated M4 plan draft is required.")
+    plan = validate_plan(encoded(proposal["plan"]), service.ops.runtime._contains_key)
+    positions = {step.id: i for i, step in enumerate(plan.steps)}
+    workload = [(dict(cap=step.capability, args=read_json(step.args)),
+                 tuple(positions[dep] for dep in step.after)) for step in plan.steps]
+    if any(entry not in scope for entry, _ in workload):
+        raise OperationError("Plan exceeds exact approved workload.")
+    if len({encoded(entry) for entry, _ in workload}) != len(workload):
+        raise OperationError("Plan repeats an operation.")
+    return workload
+
+
+def generate(service, project: str, key: str, grant: str, request: str, plan_id: str | None = None) -> dict:
+    """Decompose approved work or adopt a previously validated, in-scope M4 draft."""
     project = service.scope(project)
     identifier(request)
-    screened([request, grant], service.ops.runtime._contains_key)
+    screened([request, grant, plan_id], service.ops.runtime._contains_key)
     with service.ops.store.transaction() as db:
         row = mission(db, service.ops, key, project)
         valid_grant(db, row, grant)
-        old = db.execute("SELECT id FROM m5_objective WHERE mission=? AND request=? AND ordinal=-1",
+        old = db.execute("SELECT id,rationale FROM m5_objective WHERE mission=? AND request=? AND ordinal=-1",
                          (key, request)).fetchone()
+        scope = _workload(service, row, plan_id)
+        rationale = "Verify scoped workload " + digest([[entry, list(after)] for entry, after in scope])
+
         if old:
+            if old["rationale"] != rationale:
+                raise OperationError("Conflicting objective request identity.")
             return dict(id=old["id"], replay=True)
-        scope = read_json(row["scope"])
+        duplicate = db.execute("SELECT id FROM m5_objective WHERE mission=? AND rationale=? AND ordinal=-1",
+                               (key, rationale)).fetchone()
+        if duplicate:
+            raise OperationError("Mission already has this objective workload.")
         count = db.execute("SELECT COUNT(*) FROM m5_objective WHERE mission=?", (key,)).fetchone()[0]
         if count + 1 + len(scope) > MAX_OBJECTIVES:
             raise OperationError("Mission graph capacity reached.")
-        root = _insert(db, key, None, request, -1, "Verify the owner's approved mission workload", None)
-        previous = None
-        for ordinal, entry in enumerate(scope):
-            child = _insert(db, key, root, request, ordinal, "Verify this approved capability result", entry)
-            if previous:
-                db.execute("INSERT INTO m5_dependency VALUES(?,?)", (child, previous))
-            previous = child
+        root = _insert(db, key, None, grant, request, -1, rationale, None)
+        children = []
+        for ordinal, (entry, after) in enumerate(scope):
+            child = _insert(db, key, root, grant, request, ordinal, "Verify this approved capability result", entry)
+            for dep in after:
+                db.execute("INSERT INTO m5_dependency VALUES(?,?)", (child, children[dep]))
+            children.append(child)
         record(db, key, "objectives_generated", root)
     return dict(id=root, replay=False)
 
 
-def _insert(db, key, parent, request, ordinal, rationale, entry):
+def _insert(db, key, parent, grant, request, ordinal, rationale, entry):
     id_ = new_id()
-    db.execute("INSERT INTO m5_objective VALUES(?,?,?,?,?,?,?,NULL)",
-               (id_, key, parent, request, ordinal, rationale, int(time.time())))
+    db.execute("INSERT INTO m5_objective(id,mission,parent,initial_grant,request,ordinal,rationale,created) "
+               "VALUES(?,?,?,?,?,?,?,?)",
+               (id_, key, parent, grant, request, ordinal, rationale, int(time.time())))
     if entry is not None:
         db.execute("INSERT INTO m5_revision VALUES(?,1,?,?)", (id_, encoded(entry), rationale))
     return id_
@@ -153,12 +182,27 @@ def _next_job(db, service, row, obj, grant):
     return job["id"]
 
 
+def _ready_child(db, root):
+    children = db.execute("SELECT * FROM m5_objective WHERE parent=? AND cancelled IS NULL ORDER BY ordinal", (root,))
+    for child in children:
+        current = _version(db, child["id"])
+        job = _job(db, child["id"], current["version"])
+        if (job is None or job["state"] == "queued") and all(
+            _finished(db, dep) for dep in _dependencies(db, child["id"])
+        ):
+            return child
+    raise OperationError("No ready child. Inspect progress and reconcile any unresolved attempt.")
+
+
 def advance(service, project: str, key: str, grant: str, objective: str) -> dict:
     project = service.scope(project)
     with service.ops.store.transaction() as db:
         row = mission(db, service.ops, key, project)
         valid_grant(db, row, grant)
-        id_ = _next_job(db, service, row, _objective(db, objective, key), grant)
+        obj = _objective(db, objective, key)
+        if not obj["parent"]:
+            obj = _ready_child(db, obj["id"])
+        id_ = _next_job(db, service, row, obj, grant)
     return service.ops.run(id_, project=project)
 
 

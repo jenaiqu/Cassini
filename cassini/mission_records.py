@@ -8,7 +8,7 @@ from cassini.op_contracts import OperationError
 
 
 def _progress(db, key):
-    rows = [dict(r) for r in db.execute("""SELECT o.id,o.parent,o.ordinal,o.rationale,o.cancelled,
+    rows = [dict(r) for r in db.execute("""SELECT o.id,o.parent,o.ordinal,o.rationale,o.cancelled,o.initial_grant,
         r.version,r.item,j.id AS job,j.state AS job_state,l.grant_id
         FROM m5_objective o LEFT JOIN m5_revision r ON r.objective=o.id
         AND r.version=(SELECT max(version) FROM m5_revision WHERE objective=o.id)
@@ -37,6 +37,14 @@ def _progress(db, key):
 
 
 def inspect(service, project: str, key: str, view: str, subject: str | None = None, before: int = 2**63-1):
+    result = _inspect(service, project, key, view, subject, before)
+    rows = result if isinstance(result, list) else result["objectives"]
+    for row in rows:
+        screened(row, service.ops.runtime._contains_key)
+    return result
+
+
+def _inspect(service, project: str, key: str, view: str, subject: str | None = None, before: int = 2**63-1):
     if type(before) is not int or not 1 <= before < 2**63:
         raise OperationError("Invalid inspection cursor.")
     queries = {
