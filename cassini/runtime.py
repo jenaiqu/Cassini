@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from cassini.knowledge_query import KnowledgeWeb
     from cassini.knowledge_runtime import ExtractionResult, KnowledgeSession
     from cassini.learning import LearningEngine, Proposal
+    from cassini.operations import Operations
 
 ProviderFactory = Callable[[ProviderConfig, str | None], Provider]
 
@@ -69,6 +70,8 @@ class Quasar:
             self._ledger = stack.enter_context(UsageLedger(_private_database(data_dir / "usage.db")))
             self._config, self._gateway = self._routing(config, provider_factory)
             self._session: KnowledgeSession | None = None
+            self._op_path = data_dir / "conversations.db"
+            self._ops: Operations | None = None
             self._resources = stack.pop_all()
 
     def _routing(
@@ -100,6 +103,15 @@ class Quasar:
     def _ensure_open(self) -> None:
         if self._closed:
             raise RuntimeError("Quasar is closed.")
+
+    @property
+    def operations(self) -> Operations:
+        with self._lock:
+            self._ensure_open()
+            if self._ops is None:
+                from cassini.operations import Operations
+                self._ops = Operations(self, self._op_path)
+            return self._ops
 
     @property
     def _knowledge(self) -> KnowledgeSession:

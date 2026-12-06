@@ -1,0 +1,91 @@
+"""Operational tables share the conversation file, never its event stream."""
+import os
+import sqlite3
+import stat
+import time
+from contextlib import closing, contextmanager
+from pathlib import Path
+from uuid import uuid4
+
+from cassini.op_contracts import OperationError
+
+
+DDL = (
+    "CREATE TABLE op_meta(version INTEGER PRIMARY KEY,node TEXT NOT NULL)",
+    """CREATE TABLE op_job(id TEXT PRIMARY KEY,owner TEXT NOT NULL,project TEXT NOT NULL,request TEXT NOT NULL,
+       cap TEXT NOT NULL,args TEXT NOT NULL,binding TEXT NOT NULL,mode INTEGER NOT NULL,task_mode INTEGER NOT NULL,
+       digest TEXT NOT NULL,state TEXT NOT NULL,result TEXT,created INTEGER NOT NULL,UNIQUE(owner,project,request))""",
+    "CREATE INDEX op_queue ON op_job(owner,project,state,id)",
+    "CREATE INDEX op_listing ON op_job(owner,project,id)",
+    """CREATE TABLE op_grant(job TEXT PRIMARY KEY REFERENCES op_job(id),id TEXT UNIQUE NOT NULL,
+       digest TEXT NOT NULL,issued INTEGER NOT NULL,expires INTEGER NOT NULL,used INTEGER,revoked INTEGER)""",
+    """CREATE TABLE op_attempt(job TEXT PRIMARY KEY REFERENCES op_job(id),id TEXT UNIQUE NOT NULL,
+       digest TEXT NOT NULL,grant_id TEXT,started INTEGER NOT NULL,finished INTEGER,disposition TEXT NOT NULL)""",
+    """CREATE TABLE op_note(job TEXT UNIQUE NOT NULL REFERENCES op_job(id),id TEXT PRIMARY KEY,owner TEXT NOT NULL,
+       project TEXT NOT NULL,text TEXT NOT NULL,created INTEGER NOT NULL)""",
+    """CREATE TABLE op_audit(seq INTEGER PRIMARY KEY,job TEXT NOT NULL REFERENCES op_job(id),
+       kind TEXT NOT NULL,at INTEGER NOT NULL)""",
+    """CREATE TABLE op_plan(id TEXT PRIMARY KEY,owner TEXT NOT NULL,project TEXT NOT NULL,request TEXT NOT NULL,
+       fingerprint TEXT NOT NULL,state TEXT NOT NULL,body TEXT,UNIQUE(owner,project,request))""",
+    """CREATE TRIGGER op_note_authorized BEFORE INSERT ON op_note WHEN NOT EXISTS (
+       SELECT 1 FROM op_job j JOIN op_grant g ON g.job=j.id AND g.digest=j.digest
+       JOIN op_attempt a ON a.job=j.id AND a.digest=j.digest AND a.grant_id=g.id
+       WHERE j.id=NEW.job AND j.state='running' AND j.cap='scratch.create_note'
+       AND j.project=NEW.project AND j.owner=NEW.owner AND json_extract(j.args,'$.text')=NEW.text
+       AND g.used IS NULL AND g.revoked IS NULL AND CAST(strftime('%s','now') AS INTEGER)>=g.issued AND CAST(strftime('%s','now') AS INTEGER)<g.expires
+       AND a.disposition='started') BEGIN SELECT RAISE(ABORT,'unauthorized scratch creation'); END""",
+    "CREATE INDEX op_history ON op_audit(job,seq)",
+)
+
+
+def private_store(path: Path) -> bool:
+    if os.name != "posix":
+        return False
+    for item in (path.parent, path):
+        info = item.lstat()
+        if info.st_uid != os.geteuid() or info.st_mode & 0o077 or stat.S_ISLNK(info.st_mode):
+            return False
+    return stat.S_ISREG(path.lstat().st_mode) and stat.S_ISDIR(path.parent.lstat().st_mode)
+
+
+class JobStore:
+    def __init__(self, path: Path):
+        self.path = path
+        with self.transaction() as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='op_meta'").fetchone():
+                for statement in DDL:
+                    db.execute(statement)
+                for table in ("op_note", "op_audit"):
+                    for op in ("UPDATE", "DELETE"):
+                        db.execute(f"CREATE TRIGGER {table}_{op} BEFORE {op} ON {table} "
+                                   "BEGIN SELECT RAISE(ABORT,'immutable record'); END")
+                db.execute("INSERT INTO op_meta VALUES(1,?)", (uuid4().hex,))
+            rows = db.execute("SELECT version,node FROM op_meta").fetchall()
+            if len(rows) != 1 or rows[0]["version"] != 1:
+                raise OperationError("Unsupported operational schema.")
+            self.node = rows[0]["node"]
+
+    @contextmanager
+    def transaction(self, write: bool = True):
+        with closing(sqlite3.connect(self.path, timeout=2)) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys=ON")
+            with db:
+                db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+                yield db
+
+
+def audit(db, job: str, kind: str) -> None:
+    db.execute("INSERT INTO op_audit(job,kind,at) VALUES(?,?,?)", (job, kind, int(time.time())))
+
+
+def scoped(db, job: str, owner: str, project: str):
+    row = db.execute("SELECT * FROM op_job WHERE id=? AND owner=? AND project=?", (job, owner, project)).fetchone()
+    if row is None:
+        raise OperationError("Job unavailable in this scope.")
+    return row
+
+
+def transition(db, job: str, state: str) -> None:
+    db.execute("UPDATE op_job SET state=? WHERE id=?", (state, job))
+    audit(db, job, state)
