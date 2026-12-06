@@ -2,7 +2,7 @@
 import sqlite3
 from uuid import uuid4
 
-from cassini.contracts import ChatMessage, ModelRequest, ProviderError
+from cassini.contracts import ChatMessage, Mode, ModelRequest, ProviderError
 from cassini.gateway import GatewayError
 from cassini.knowledge_context import references
 from cassini.knowledge_types import KnowledgeError, digest, encoded, identifier, read_json, screened
@@ -112,8 +112,13 @@ def stage(ops, plan_id: str, step_id: str, *, project=None) -> dict:
             previous = ops.inspect(known[value["step"]]["id"], project=project)
             args[field] = previous["result"][value["field"]]
     request = digest(["plan-step-v1", ops.store.node, plan_id, step_id])[:32]
-    job = ops.propose(request, step.capability, args, project=project)
+    scope = ops.scope(project)
+    screened(request, ops.runtime._contains_key)
     with ops.store.transaction() as db:
+        job = ops._propose(db, request, step.capability, args, scope, Mode.LIMITED)
         db.execute("INSERT INTO op_link VALUES(?,?,?) ON CONFLICT(plan,step) DO NOTHING",
                    (plan_id, step_id, job["id"]))
+        link = db.execute("SELECT job FROM op_link WHERE plan=? AND step=?", (plan_id, step_id)).fetchone()
+        if not link or link["job"] != job["id"]:
+            raise OperationError("Plan step linkage failed.")
     return job

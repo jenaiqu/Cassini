@@ -70,26 +70,29 @@ class Operations:
         project = self.scope(project)
         task_mode = Mode(task_mode)
         with self.store.transaction() as db:
-            old = db.execute("SELECT * FROM op_job WHERE owner=? AND project=? AND request=?",
-                             (self.owner, project, request)).fetchone()
-            if old:
-                canonical = arguments(capability(cap), args, self.runtime._contains_key)
-                if (old["cap"], old["args"], old["task_mode"]) != (cap, canonical, task_mode):
-                    raise OperationError("Conflicting request identity.")
-                return self._receipt(old)
-            if db.execute("SELECT count(*) FROM (SELECT 1 FROM op_job WHERE owner=? AND project=? AND "
-                          "state IN ('proposed','awaiting_approval','queued','running') LIMIT 2048)",
-                          (self.owner, project)).fetchone()[0] >= 2048:
-                raise OperationError("Operation queue is full.")
-            job = uuid4().hex
-            action = self.resolve(job, cap, args, project, task_mode)
-            ask = decision(capability(cap), self.mode, task_mode) == Decision.ASK
-            state = "awaiting_approval" if ask else "proposed"
-            db.execute("INSERT INTO op_job VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,?)",
-                       (job, self.owner, project, request, cap, action.arguments, action.binding,
-                        self.mode, task_mode, action.fingerprint, state, int(time.time())))
-            audit(db, job, state)
-            return self._receipt(self.row(db, job, project))
+            return self._propose(db, request, cap, args, project, task_mode)
+
+    def _propose(self, db, request, cap, args, project, task_mode):
+        old = db.execute("SELECT * FROM op_job WHERE owner=? AND project=? AND request=?",
+                         (self.owner, project, request)).fetchone()
+        if old:
+            canonical = arguments(capability(cap), args, self.runtime._contains_key)
+            if (old["cap"], old["args"], old["task_mode"]) != (cap, canonical, task_mode):
+                raise OperationError("Conflicting request identity.")
+            return self._receipt(old)
+        if db.execute("SELECT count(*) FROM (SELECT 1 FROM op_job WHERE owner=? AND project=? AND "
+                      "state IN ('proposed','awaiting_approval','queued','running') LIMIT 2048)",
+                      (self.owner, project)).fetchone()[0] >= 2048:
+            raise OperationError("Operation queue is full.")
+        job = uuid4().hex
+        action = self.resolve(job, cap, args, project, task_mode)
+        ask = decision(capability(cap), self.mode, task_mode) == Decision.ASK
+        state = "awaiting_approval" if ask else "proposed"
+        db.execute("INSERT INTO op_job VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,?)",
+                   (job, self.owner, project, request, cap, action.arguments, action.binding,
+                    self.mode, task_mode, action.fingerprint, state, int(time.time())))
+        audit(db, job, state)
+        return self._receipt(self.row(db, job, project))
 
     def _receipt(self, row) -> dict:
         result = {k: row[k] for k in ("id", "project", "cap", "digest", "state", "created")}

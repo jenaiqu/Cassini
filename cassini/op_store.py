@@ -71,29 +71,43 @@ def private_store(path: Path) -> bool:
 class JobStore:
     def __init__(self, path: Path):
         self.path = path
-        with self.transaction() as db:
-            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='op_meta'").fetchone():
-                for statement in DDL:
-                    db.execute(statement)
-                for table in ("op_note", "op_audit"):
-                    for op in ("UPDATE", "DELETE"):
-                        db.execute(f"CREATE TRIGGER {table}_{op} BEFORE {op} ON {table} "
-                                   "BEGIN SELECT RAISE(ABORT,'immutable record'); END")
-                db.execute("INSERT INTO op_meta VALUES(1,?)", (uuid4().hex,))
-            rows = db.execute("SELECT version,node FROM op_meta").fetchall()
-            if len(rows) != 1 or rows[0]["version"] not in (1, 2, 3):
-                raise OperationError("Unsupported operational schema.")
-            if rows[0]["version"] == 1:
-                db.execute("""CREATE TABLE op_link(plan TEXT NOT NULL REFERENCES op_plan(id),step TEXT NOT NULL,
-                           job TEXT UNIQUE NOT NULL REFERENCES op_job(id),PRIMARY KEY(plan,step))""")
-                db.execute("UPDATE op_meta SET version=2")
-            if rows[0]["version"] < 3:
-                db.execute("CREATE INDEX op_recent ON op_job(owner,project)")
-                db.execute("CREATE INDEX op_recovery ON op_job(owner,project) WHERE "
-                           "state IN ('running','recovery_required','interrupted')")
-                db.execute("CREATE INDEX op_failures ON op_job(owner,project) WHERE state='failed'")
-                db.execute("UPDATE op_meta SET version=3")
-            self.node = rows[0]["node"]
+        with self.transaction(write=False) as db:
+            state = self._schema(db)
+        if state is None or state["version"] != 3:
+            with self.transaction() as db:
+                state = self._migrate(db)
+        self.node = state["node"]
+
+    @staticmethod
+    def _schema(db):
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='op_meta'").fetchone():
+            return None
+        rows = db.execute("SELECT version,node FROM op_meta LIMIT 2").fetchall()
+        if len(rows) != 1 or rows[0]["version"] not in (1, 2, 3):
+            raise OperationError("Unsupported operational schema.")
+        return rows[0]
+
+    def _migrate(self, db):
+        state = self._schema(db)
+        if state is None:
+            for statement in DDL:
+                db.execute(statement)
+            for table in ("op_note", "op_audit"):
+                for op in ("UPDATE", "DELETE"):
+                    db.execute(f"CREATE TRIGGER {table}_{op} BEFORE {op} ON {table} "
+                               "BEGIN SELECT RAISE(ABORT,'immutable record'); END")
+            db.execute("INSERT INTO op_meta VALUES(1,?)", (uuid4().hex,))
+            state = self._schema(db)
+        if state["version"] == 1:
+            db.execute("""CREATE TABLE op_link(plan TEXT NOT NULL REFERENCES op_plan(id),step TEXT NOT NULL,
+                       job TEXT UNIQUE NOT NULL REFERENCES op_job(id),PRIMARY KEY(plan,step))""")
+        if state["version"] < 3:
+            db.execute("CREATE INDEX op_recent ON op_job(owner,project)")
+            db.execute("CREATE INDEX op_recovery ON op_job(owner,project) WHERE "
+                       "state IN ('running','recovery_required','interrupted')")
+            db.execute("CREATE INDEX op_failures ON op_job(owner,project) WHERE state='failed'")
+            db.execute("UPDATE op_meta SET version=3")
+        return state
 
     @contextmanager
     def transaction(self, write: bool = True):
