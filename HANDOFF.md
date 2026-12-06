@@ -1,32 +1,26 @@
 ## Done
 
-Completed the pre-M5 hardening and optimization pass on local main from `c4219f0`. M4 remains the current operational milestone. The final documentation checkpoint is titled `checkpoint: pre-M5 Record acceptance and workstation gates`.
+Completed the M5 architecture and decision pass from clean local main at `0555f5f`. The checkpoint contains Markdown documentation only.
 
-| Checkpoint | Scope |
-| --- | --- |
-| `47932b0` | Scratch sidecar and preview checks, cancellable pending planning receipts and batched conversation listing |
-| `5fcb175` | Atomic admission of planned jobs and links, reader-only schema reopen and contention coverage |
-| `4228ece` | Deferred runtime imports, bounded Knowledge Web sort projection and paired benchmark fixtures |
-
-[Hardening and M5 readiness contract](docs/PRE_M5_HARDENING.md) · [Performance](docs/PRE_M5_PERFORMANCE.md) · [Acceptance](docs/PRE_M5_ACCEPTANCE.md)
+[Architecture](docs/M5_ARCHITECTURE.md) · [Packages and decision register](docs/M5_IMPLEMENTATION_PLAN.md) · [Acceptance](docs/M5_ACCEPTANCE_PLAN.md) · [M5/M6 boundary](docs/M5_M6_BOUNDARY.md)
 
 ## Blocked
 
-Windows scratch enablement awaits a verified Windows local-owner, ACL and terminal boundary. Windows restore and real 6B-or-larger local inference require the intended workstation. Broad FTS remains workload dependent. Ordinary-turn medians were higher in the two Cloud comparisons, so repeat paired tests on stable target storage before attributing the difference to the runtime.
+Production standing-grant issuance and default grant limits await owner selection. Windows privacy and recovery and live 6B-or-larger inference require target-machine validation.
 
 ## Test result
 
 ```text
-704 passed in 24.02s
+704 passed in 20.63s
 All checks passed!
 ```
 
-Both size checks, compilation, nine offline CLI checks and six synthetic evaluation cases passed. All 89 selected baseline files match byte-for-byte, including the frozen contracts, existing tests and specs, permission broker and spend guard. A coordinated three-store restore verified continuity, identities, persistent records, referential integrity and SQLite integrity.
+Both size checks, compilation and whitespace validation passed. Production code, dependencies, contracts, tests and specs are byte-identical to the starting commit.
 
 ## Deviations
 
-No schema bump was needed. The Knowledge Web change retains a bounded ranking projection for broad requests and the existing status-filtered query. Timing on the same 100,000-record database showed a small selective lookup cost and an improvement for the measured broad two-term query. Scratch approval stays gated to the local private POSIX store.
+The initial proposed demonstration is foreground and local with arithmetic and scoped evidence. Scratch creation retains its exact-action consent. No production authority was added.
 
 ## Questions for the architect
 
-No decision blocks the current local features. Before implementing M5, use the documented mission-authority ancestry and stable operational identities. Complete workstation privacy, restoration and live-model validation before deployment.
+Select the owner grant issuance channel and explicit expiry and use limits before commissioning production standing grants. Begin with Package A's additive contracts once implementation is commissioned.

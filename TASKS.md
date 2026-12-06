@@ -90,3 +90,7 @@ See the [M4 acceptance report](docs/M4_ACCEPTANCE.md) for platform and deploymen
 | Integration and acceptance | DONE | Final pre-M5 acceptance checkpoint · 704 tests passed |
 
 See [pre-M5 acceptance](docs/PRE_M5_ACCEPTANCE.md) for the pending Windows and live-model gates.
+
+## M5 architecture pass
+
+Design complete with owner decisions pending. Packages A–J are proposed for a separate milestone assignment. [M5 implementation plan](docs/M5_IMPLEMENTATION_PLAN.md)
