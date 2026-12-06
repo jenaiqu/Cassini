@@ -1,26 +1,26 @@
 ## Done
 
-Completed the M5 foreground scope from `4c8b8ef`. Earlier foundations are `935f3a1` and `ea04e09`. Completion checkpoint `2889f8d` adds scoped discovery, adaptive repair, immutable project decisions and fault, concurrency and scale fixtures. The final documentation checkpoint records package acceptance.
+Completed the pre-M6 architecture pass from clean local main at `b8bd78a`. M5 implementation checkpoint `2889f8d` supplies scoped foreground discovery and repair. The M6 package inventory, dependencies, persistence, security, recovery, resource coordination and acceptance criteria are recorded at the final documentation checkpoint.
 
-[Acceptance](docs/M5_ACCEPTANCE.md) · [Operations](docs/M5_OPERATIONS.md) · [Performance](docs/M5_PERFORMANCE.md) · [Decision register](docs/M5_IMPLEMENTATION_PLAN.md)
+[Architecture](docs/M6_ARCHITECTURE.md) · [Packages A–J](docs/M6_IMPLEMENTATION_PLAN.md) · [Security and recovery](docs/M6_SECURITY_AND_RECOVERY.md) · [Acceptance](docs/M6_ACCEPTANCE_PLAN.md) · [Decision register](docs/M6_DECISIONS.md)
 
 ## Blocked
 
-Windows ACL and restore acceptance and live 6B-or-larger evaluation remain pending. M6 requires separate authorization.
+Actual Windows private-storage and three-store restore acceptance and live evaluation of a 6B-or-larger local model remain open. Unattended startup policy and any expanded software-experiment capabilities need separate owner decisions. These do not block a commissioned local implementation of A–B.
 
 ## Test result
 
 ```text
-726 passed in 21.46s
+726 passed in 20.78s
 All checks passed!
 ```
 
-Both size checks, compilation, six synthetic evaluation cases and disposable POSIX decision terminal smoke passed. Existing tests and frozen boundaries match the baseline.
+Both size checks, compilation and whitespace validation passed. The checkpoint is documentation only. Existing production behavior, frozen contracts, tests and dependencies match `b8bd78a`.
 
 ## Deviations
 
-Discovery and repair are bounded foreground operations over exact approved resources. Required dependencies survive repair. Two no-effect repairs per objective bound failure loops independently of grant usage. The separately versioned extension shares the operations database.
+The repository uses decision registers in milestone documentation. No standalone charter or ADR directory was present. The dedicated M6 decision register follows that convention. The recommended first worker uses explicit launch, one shared inference slot and existing local read/deterministic capabilities.
 
 ## Questions for the architect
 
-No pending decision blocks the tested local scope. Complete workstation privacy, restoration and live-model validation before deployment.
+Before deployment, decide whether unattended startup is authorized after the target platform passes its gates. Commission Package A separately to begin implementation. Expanded software experiments need separate authority.

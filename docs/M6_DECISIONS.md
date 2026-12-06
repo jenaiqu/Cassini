@@ -1,0 +1,15 @@
+# M6 architecture decision register
+
+These records follow the repository's architecture decision-register convention. Owner policy remains binding. Engineering recommendations govern the proposed implementation after it is commissioned.
+
+| Decision and authority | Context and alternatives | Rationale, risk and consequences | Modules and status |
+| --- | --- | --- | --- |
+| Owner policy · Keep M5 grant rules | Persistent scheduling could outlive approval. Automatic renewal would broaden authority. | Reread grants at every consequential boundary. Queued work may stop after expiry. Preserve completed receipts. | mission_store, operations, op_execution. Confirmed. Extends M5 without superseding its grant policy. |
+| Engineering · One fenced scheduler in conversations.db | An in-memory queue loses claims. An independent persistence store complicates linkage and restore. | One short transaction binds schedule lineage and M4 admission. Write contention and drift need testing. | op_store, mission_work, future coordinator. Recommended. |
+| Engineering · One shared inference slot initially | Multiple slots may improve throughput but risk interactive latency and VRAM failure. | Preserve foreground priority and establish measured limits before tuning. An uninterruptible running call can delay admission. | runtime, gateway, future resource controller. Recommended. |
+| Engineering · Diagnose first and retain provenance | Live rewriting can erase contrary evidence. Read-only scans with linked findings preserve replayability. | Reuse M3 learning for reviewed repairs. Findings require cursor, retention and deduplication policy. | knowledge_query, knowledge_graph, learning, future maintenance. Recommended. |
+| Engineering · Failures use observed disposition | Blind retry is easy but unsafe across interruptions. Operator-only recovery can stall routine work. | Permit bounded repair when no effect is proved. A possible effect goes to reconciliation. | mission_followup, operations, future recovery. Recommended. |
+| Owner approval pending · Unattended deployment | An explicit worker session gives clear consent. OS-level startup is more convenient but may continue work after reboot. | Implement the explicit session first. Confirm unattended startup policy after actual Windows ACL, restore, cancellation and resource acceptance. | Future launcher and platform adapters. Pending for deployment only. |
+| Owner approval pending · Expanded experiments | In-process fixtures work within the current registry. Isolated software experiments would need a new capability and explicit authority. | Keep synthetic/local experiments as the M6 gate. Decide any broader execution scope separately. | Registry and future evaluation runner. Deferred. |
+
+The first implementation can proceed under existing local authority once commissioned. Required platform evidence and owner deployment decisions gate rollout, while current model, client and deployment requirements remain in [M6/M7 boundary](M6_IMPLEMENTATION_PLAN.md#m6m7-boundary).

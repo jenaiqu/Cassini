@@ -1,0 +1,26 @@
+# M6 security and recovery contract
+
+## Authority and commit boundaries
+
+A schedule cannot mint authority or runtime capabilities. At registration and each slice, resolve scope from stored owner/node/project, reread mission and exact grant, check cancellation and prerequisites, and pass typed arguments through the M4 broker and verifier. Preserve the 30-day default, owner-only terminal issuance and renewal, no default total action cap, and existing rate and concurrency limits. Require exact action consent for scratch creation. Background eligibility initially includes existing local arithmetic and scoped evidence inspection. It excludes secret-bearing exports, paid dispatch, remote actions, and arbitrary process or filesystem capabilities.
+
+Before building a coordinator, prove that a reclaimed lease cannot admit an old slice and that direct job claim cannot skip current scheduled-work checks. Put scheduler lineage, lease predicate and authorization checks in a shared transaction with admission or claim. Reuse M4's execution boundary for completion. A cancelled slice cannot commit a new effect after its cancellation wins the writer transaction. An already committed result survives grant revocation. Validate any capability-specific source bindings again at execution. Keep the provider and observation paths separate from grant issuance.
+
+## Disposition and recovery rules
+
+| Durable view | Next action |
+| --- | --- |
+| Reserved schedule, no committed slice | Reclaim after lease deadline and epoch change. Safe to compute a fresh selection. |
+| Slice committed, no linked job | Continue admission with the same stable request key and fresh checks. |
+| Linked queued job, no attempt | Recheck current authority and resume through M4. After loss of grant or cancel, stop and record the reason. |
+| Started local transaction | Reconcile through M4. Inspect job, attempt and verification. Lease expiry by itself supplies no evidence of nonexecution. |
+| Verified completion, missing scheduler acknowledgment | Attach the original receipt and advance checkpoint. Never run it again. |
+| Definite no effect | Retry only when repair proves eligibility and current authority. Use durable attempt identity and bounded backoff. |
+| Possible or unknown effect | Persist reconciliation required. Freeze repetition and escalate to the owner with evidence. |
+| Invalid storage, unsupported schema or missing references | Pause affected admission and preserve bytes. Require diagnosis, isolated restore or owner-directed remediation. |
+
+Persist an error class and a bounded recovery budget per objective/window. Back off transient SQLite contention and resource pressure. Expired authority waits for owner action. Repeated failures or invariant violations open a scoped circuit breaker. Reset only after fresh evidence and an explicit bounded probe. Use existing M5 repair's no-effect bound, and account for attempts across process restarts. Avoid nesting repair loops. Record selected strategy, known effect disposition and verifiable result. A submitted repair alone cannot mark an outcome successful.
+
+Cancel by recording a durable stop request first. Wake the worker, block new admissions, and route active jobs to existing cancellation or reconciliation. A provider response arriving after cancellation cannot advance the research state. If a backend cannot interrupt a call, keep its resource reservation until it returns or times out. Shutdown uses the same protocol and preserves incomplete states. When restoring into an isolated directory, restore all three databases together after quiescing writers and reestablish local authority. Reopen in inspection mode and reconcile outstanding lineage. Prove identity and provenance continuity before re-enabling any schedule.
+
+Audit bounded metadata including owner, node, scope, objective, lease epoch, grant ID, resolved capability version, reason and receipt IDs. Screen untrusted text and omit credentials, raw prompts and private note bodies. Retain revision history. Existing M3–M5 security, isolation and rollback fixtures remain release gates.
