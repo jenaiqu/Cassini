@@ -44,11 +44,13 @@ def current_action(service, row) -> Action:
     return action
 
 
-def checked_grant(db, action: Action, now: int, request: str = ""):
+def checked_grant(db, action: Action, now: int, request: str = "", fence=None):
     if request.startswith("m5:"):
+        from cassini.background_store import check_fence
         from cassini.mission_store import check_job
 
         check_job(db, action.job, request)
+        check_fence(db, action.job, fence)
     spec = capability(action.capability)
     requirement = decision(spec, Mode(action.mode), Mode(action.task_mode))
     if requirement == Decision.DENY:
@@ -94,14 +96,14 @@ def verified_result(service, db, action, grant, now):
     raise OperationError("Unsupported execution.")
 
 
-def finish(service, job, project, attempt):
+def finish(service, job, project, attempt, *, fence=None):
     with service.store.transaction() as db:
         row = service.row(db, job, project)
         if row["state"] != "running":
             raise OperationError("Attempt is no longer running.")
         action = current_action(service, row)
         now = int(time.time())
-        grant = checked_grant(db, action, now, row["request"])
+        grant = checked_grant(db, action, now, row["request"], fence)
         result = verified_result(service, db, action, grant, now)
         payload = encoded(result)
         if len(payload.encode()) > 16384:

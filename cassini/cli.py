@@ -70,6 +70,7 @@ def _parser() -> argparse.ArgumentParser:
     _generation(resume)
     _memory_options(commands.add_parser("memory", help="Manage persistent memory"))
     commands.add_parser("mission", add_help=False, help="Inspect and advance local missions")
+    commands.add_parser("background", add_help=False, help="Manage local background work")
     commands.add_parser("ops", add_help=False, help="Local operational jobs and approvals")
     commands.add_parser("knowledge", add_help=False, help="Inspect and maintain structured knowledge")
     models = commands.add_parser("models", help="Inspect configured model targets")
@@ -176,6 +177,9 @@ def _models(config: Config | None) -> int:
 
 
 def _dispatch(runtime: Quasar, args: argparse.Namespace) -> int:
+    if args.command == "background":
+        from cassini.background_cli import command
+        return command(runtime.operations, args)
     if args.command == "mission":
         from cassini.mission_cli import command
         return command(runtime.operations, args)
@@ -208,9 +212,11 @@ def _dispatch(runtime: Quasar, args: argparse.Namespace) -> int:
 def _arguments(argv):
     parser = _parser()
     args, extra = parser.parse_known_args(argv)
-    if args.command in ("ops", "mission"):
+    if args.command in ("ops", "mission", "background"):
         if args.command == "mission":
             from cassini.mission_cli import parse
+        elif args.command == "background":
+            from cassini.background_cli import parse
         else:
             from cassini.op_cli import parse
         args = parse(extra, args)
@@ -228,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Quasar {__version__}")
         return 0
     try:
-        needs_config = args.command in {"ask", "chat", "models", "status", "diagnostics", "knowledge", "ops", "mission"} or (
+        needs_config = args.command in {"ask", "chat", "models", "status", "diagnostics", "knowledge", "ops", "mission", "background"} or (
             getattr(args, "action", None) == "resume"
         )
         config = load_config(args.config) if needs_config and args.config.exists() else None

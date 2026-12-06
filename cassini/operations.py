@@ -157,7 +157,7 @@ class Operations:
                 transition(db, job, "queued")
             return self._receipt(self.row(db, job, project))
 
-    def run(self, job, *, project=None) -> dict:
+    def run(self, job, *, project=None, fence=None) -> dict:
         with self.store.transaction() as db:
             row = self.row(db, job, project)
             if row["state"] == "completed":
@@ -166,12 +166,13 @@ class Operations:
                 raise OperationError("A queued authorized job is required.")
             action = current_action(self, row)
             now, attempt = int(time.time()), uuid4().hex
-            grant = checked_grant(db, action, now, row["request"])
+            grant = checked_grant(db, action, now, row["request"], fence)
             db.execute("INSERT INTO op_attempt VALUES(?,?,?,?,?,NULL,'started')",
                        (job, attempt, action.fingerprint, grant, now))
             transition(db, job, "running")
         try:
-            finish(self, job, project, attempt)
+            options = {"fence": fence} if fence is not None else {}
+            finish(self, job, project, attempt, **options)
         except (KnowledgeError, sqlite3.Error) as exc:
             with self.store.transaction() as db:
                 row = self.row(db, job, project)
