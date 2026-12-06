@@ -1,28 +1,34 @@
 ## Done
 
-Prepared the pre-M4 design package from clean local main at `fa478a4`. T01–T78 remain the completed implementation baseline. This design-only checkpoint is titled `Document pre-M4 operational architecture and acceptance gates`. The previous implementation handoff is retained at `git show fa478a4:HANDOFF.md`.
+Implemented M4 A–I on local main from `ba474ab`. T01–T78 remain the accepted implementation baseline.
 
-- [Operational architecture](docs/PRE_M4_ARCHITECTURE.md) specifies hybrid reasoning, resolved effects and approvals, jobs and recovery, verification, financial reservations and the shared client boundary.
-- [Implementation plan and decision register](docs/M4_IMPLEMENTATION_PLAN.md) assigns nine packages, dependencies and rollout gates.
-- [Acceptance plan](docs/PRE_M4_ACCEPTANCE_PLAN.md) specifies A–N end-to-end cases, defensive security and financial tests, Windows restoration, local-model evaluation and performance measurements.
+| Package | Checkpoint | Accepted work |
+| --- | --- | --- |
+| A–B | `bd6a9fa` | Typed contracts, fixed capability registry and bounded plan parser |
+| C–E | `9e41b31` | Resolved effects, owner approval, durable scoped job state and private scratch adapter |
+| F–G | `2ef4491` | Explicit planning and staging, service and permanent CLI |
+| H | `dd1f06d` | Terminal, crash recovery, migration, audit and negative authorization tests |
+| I | Final M4 acceptance commit | Paired benchmark, regression and operator handoff |
+
+[M4 acceptance](docs/M4_ACCEPTANCE.md) · [CLI guide](docs/M4_OPERATIONS.md) · [Performance](docs/M4_PERFORMANCE.md)
 
 ## Blocked
 
-The design supports a separately authorized start on additive contracts and read-only capabilities. The first write scope and trusted local approval principal need owner selection. Windows effective ACLs and restore, live-model quality, actual VRAM use and target performance await the workstation. Actual paid activation, external file/process actions and remote access remain deferred.
+Scratch remains gated to verified private POSIX storage. Windows ACL and workstation restore validation and real local-model evaluation are pending. External tools, remote clients, paid inference and autonomous objectives are deferred.
 
 ## Test result
 
 ```text
-673 passed in 15.54s
+697 passed in 18.33s
 All checks passed!
 ```
 
-Both size checks and Python compilation passed. Offline CLI help, version, status, diagnostics and project-scoped knowledge diagnostics passed in a disposable directory. All six controlled model-evaluation cases passed with six synthetic calls. Production modules, frozen contracts, tests, specs, tools and dependency configuration match the accepted baseline. This pass made no external inference call, installed no dependency and performed no remote deployment.
+Both size checks, Python compilation, eight CLI smoke checks and six synthetic M3 evaluation cases passed. Frozen contracts, architect-owned permission and spend code, existing tests and existing specs match baseline bytes. Benchmarks used disposable SQLite stores and fake providers. No external inference was invoked.
 
 ## Deviations
 
-The proposed first consequential adapter creates a private SQLite scratch artifact. This design choice allows verification and completion in one transaction. Enabling a real write requires a later implementation assignment and owner selection. Job tables would share conversations.db while staying outside its existing conversation event stream.
+Each enabled operation has one foreground attempt. Reconciliation uses the same SQLite writer lock as verification and completion to prove whether an enabled effect committed. A fresh request and approval are required after confirmed nonexecution. This relies on all enabled writes sharing the database transaction. Scratch approval also binds to the database file identity, so grants in a separately restored copy cannot authorize writes.
 
 ## Questions for the architect
 
-For the first consequential operation, approve a specific write scope and identify who may issue a single-use local approval. The recommendations, alternatives and consequences of deferral are in the decision register. Read-only foundations can proceed independently after implementation is commissioned.
+No unresolved decision blocks the implemented local capabilities. Preserve the measurement fixtures for the separately commissioned post-M4 hardening pass. Validate Windows storage ownership, privacy and restore before enabling writes on that platform.

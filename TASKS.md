@@ -66,3 +66,15 @@ The M3 assignment authorized implementation, new tests and grouped checkpoints f
 | M | T68–T71 | DONE | Graph, runtime, persistence and recovery measurements through 100,000 entities |
 | N | T72–T75 | DONE | Scoped disclosure, untrusted inputs, concurrency and failure isolation |
 | O | T76–T78 | DONE | Integrated regressions, eight acceptance scenarios and final quality checks |
+
+## M4 operational intelligence
+
+| Package | Status | Checkpoint |
+| --- | --- | --- |
+| A–B | DONE | `bd6a9fa` · Contracts, capability registry and plan validation |
+| C–E | DONE | `9e41b31` · Resolved authorization, durable jobs and private scratch creation |
+| F–G | DONE | `2ef4491` · Hybrid planning and permanent CLI |
+| H | DONE | `dd1f06d` · Authorization, recovery and audit regressions |
+| I | DONE | Final M4 acceptance commit · Quality, performance and handoff |
+
+See the [M4 acceptance report](docs/M4_ACCEPTANCE.md) for platform and deployment limits.

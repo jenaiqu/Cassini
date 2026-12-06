@@ -114,6 +114,10 @@ python -m cassini knowledge --help
 
 See the [learning and CLI guide](docs/M3_LEARNING.md), [architecture and recovery](docs/M3_ARCHITECTURE.md), [local-model evaluation](docs/M3_LOCAL_MODEL.md), [benchmarks](docs/M3_PERFORMANCE.md) and [acceptance record](docs/M3_ACCEPTANCE.md).
 
+## Local operations
+
+Run `python -m cassini ops --help` to discover the operational commands. Arithmetic and scoped evidence queries run locally. Creating a private scratch note requires single-use approval for the exact action in the local terminal. [Operations guide](docs/M4_OPERATIONS.md)
+
 ## Verification
 
 Run `python -m pytest -q`, `ruff check .`,
