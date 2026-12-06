@@ -195,6 +195,15 @@ class Background:
             return row,job
 
     def tick(self, fence: tuple[str,int]) -> dict | None:
+        # A foreground interaction using this runtime already has the lock.
+        if not self.ops.runtime._lock.acquire(blocking=False):
+            return None
+        try:
+            return self._tick(fence)
+        finally:
+            self.ops.runtime._lock.release()
+
+    def _tick(self, fence):
         selected = self._select(fence)
         if not selected:
             return None

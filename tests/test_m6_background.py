@@ -215,3 +215,29 @@ def test_cancelled_experiment_cannot_be_evaluated(prepared):
     exp = register(bg,"atlas",key,grant,child,{"label":"Fixture","expected":42,"timeout_seconds":10})
     assert cancel(bg,"atlas",key,exp)["state"] == "cancelled"
     assert evaluate(bg,"atlas",key,exp)["result"] is None
+
+
+def test_shared_runtime_interactive_lock_defers_background(prepared):
+    import threading
+
+    bg,key,grant,child,_ = prepared
+    task = bg.enqueue("atlas",key,grant,child)
+    fence = bg.start()
+    entered = threading.Event()
+    release = threading.Event()
+
+    def interactive():
+        with bg.ops.runtime._lock:
+            entered.set()
+            release.wait(5)
+
+    with ThreadPoolExecutor(1) as pool:
+        worker = pool.submit(interactive)
+        try:
+            assert entered.wait(5)
+            assert bg.tick(fence) is None
+            assert bg.inspect("atlas",task)["state"]=="ready"
+        finally:
+            release.set()
+        worker.result(timeout=5)
+    assert bg.tick(fence)["state"]=="completed"
