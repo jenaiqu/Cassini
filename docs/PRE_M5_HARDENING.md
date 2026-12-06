@@ -1,0 +1,41 @@
+# Pre-M5 hardening
+
+The starting checkout was clean local main at `c4219f0`. Its full suite passed 697 tests in 20.06 seconds. This pass reviewed the existing authority and persistence boundaries. The first hardening checkpoint is `47932b0`. Transactional admission and reader isolation landed at `5fcb175`. Ranked retrieval and CLI startup landed at `4228ece`. [Acceptance](PRE_M5_ACCEPTANCE.md) · [Measurements](PRE_M5_PERFORMANCE.md)
+
+## Responsibility and data ownership
+
+| Boundary | Authoritative owner and observation |
+| --- | --- |
+| Request, inference and context | Quasar owns turn construction, saved requests, prompt screening and routing into the configured free Gateway. Gateway owns adapter dispatch, rate limits and per-attempt accounting. Plain conversation paths do not initialize operations tables. The adapter keeps direct loopback transport and bounded bodies. |
+| Conversation and event stream | conversations.db owns dialogue headers, turns and append-only results. ConversationStore validates first events. History and status retain their existing frozen semantics. The earlier listing did a second lookup per conversation although the header scan already provided all needed fields. |
+| Memory, provenance and learning | brain.db owns legacy memories and their FTS index, plus separately versioned Knowledge Web, current view, revisioned evidence, extraction receipts and proposal tables. Operational output reaches learning only through an explicit private proposal. The legacy memory scope remains governed by its frozen contract. |
+| Capabilities, planning and approvals | Static registry, trusted argument resolution, PermissionBroker and exact-action owner grant. Model output is a draft. A caller must stage a ready step and then use shared admission and execution. Paid routing remains filtered by Quasar before provider construction. |
+| Job and audit persistence | Separate operations tables in conversations.db own plan and job identity, grants, attempts, receipts and audit. Scratch creation, consumption, verified disposition and audit share the SQLite transaction. Plans and their staged jobs now share a transaction on admission too. |
+| Accounting and recovery | usage.db owns provider-attempt accounting. Conversation receipt, usage logging and Knowledge Web updates span independent databases. A missing response receipt can be reconciled or explicitly resubmitted according to its own subsystem, never with an assumed cross-database commit. |
+| CLI and platform | The CLI renders service results. Scratch storage checks POSIX eligibility and keeps its local terminal requirement. Windows work is a target-specific acceptance gate. |
+
+Existing schemas remain compatible. The brain uses SQLite user version 1 with Knowledge Web schema 2. Learning and extraction retain their independent version markers. The usage ledger uses its version-1 schema. Conversation headers use format 1 and the operation tables use schema 3. This pass does not bump any schema or change SQLite durability pragmas.
+
+## Findings and decisions
+
+| Priority | Finding, consequence and disposition |
+| --- | --- |
+| P1 · Scratch privacy | Eligibility inspected the database and containing directory but did not check SQLite journal, WAL and shared-memory companions. Eligibility now checks present sidecars for ownership, restrictive mode, regular file and single link. Missing optional sidecars are normal. Inspection errors fail closed. Regression tests cover each companion. The trusted local process and parent directory assumptions remain. |
+| P1 · Stale approval | A preview could sit open indefinitely before issuing a five-minute grant. The prompt now expires after five minutes of monotonic elapsed time. Grants still expire in wall time so they work across normal process restarts. Persisted grants made under a clock later adjusted within the validity window require a trusted clock for stronger replay limits. |
+| P1 · Interrupted planner | A started receipt consumed pending capacity permanently after interruption. A scoped foreground cancellation now closes it. A concurrent late model response cannot replace the cancelled state. It is still possible for the adapter to finish an already-dispatched call. Its actual use remains accounted independently. |
+| P1 · Step identity | Admitting a job and linking it to a plan step were separate commits. A failed link left behind an independently discoverable job. Shared transactional admission now commits job, initial audit and verified link together, including recovery when SQLite reports an ignored insert. |
+| P1 · Read contention | Opening an existing operational store requested the writer lock even to inspect a job. A schema-3 open now uses a read snapshot. If creation or upgrade is necessary, reread the marker under the writer lock and apply the existing transactional migration. Tests verify a reader reopens during a competing write reservation and an actual write still gets a bounded busy error. |
+| P2 · Conversation enumeration | One header query replaces an ID query followed by a lookup for each conversation. It preserves order and header validation. The result remains a complete list to preserve the frozen API. |
+| P2 · Broad Knowledge Web ranking | Materialized identifiers and scores form a bounded ranked set before loading complete records. Project, lifecycle, kind and context visibility are checked before the limit. Explicit epistemic-status filters retain the full status-aware query. No matching result or rank semantics are dropped. |
+| P2 · Startup | CLI help and version can now stop before importing the full runtime. Commands that open stores still load the same runtime. |
+| Retained boundaries | The test suite still exercises grant replay, changed arguments, project isolation, broker hard limits, free-only routing, duplicate claims, stale revisions and both pre/post-commit recovery. Process execution, remote control and standing grants remain outside the catalog. |
+
+No fourth persistence domain is needed. A coordinated backup quiesces all three writers and copies each SQLite database. Rollback of code and restore of a database are distinct. Compatible code rollbacks can use current schemas for this pass. Future incompatible transitions need a tested old-format snapshot restored into a new directory. An old snapshot may predate a real effect. Inspect and reconcile before resuming. A separately restored conversations file has a different identity, which invalidates pending scratch grants. Replacing the active database in place stays outside the supported restore procedure.
+
+## M5 readiness contract
+
+Future mission and objective identity should sit above the existing scoped plan/job interface. A mission can reference a grant issued by an authorized owner, a policy epoch, project and allowed effects. Each objective inherits only the intersection of these bounds. Each admitted step still resolves concrete arguments and effects and passes the existing broker and exact approval gate. A model, child objective, tool result or credentials file cannot mint authority. Revocation must reach all descendants at claim. Grant provenance and use belong in durable audit, separate from learned knowledge.
+
+Use node, owner, exact project, request and job IDs as distinct identities. Keep one durable attempt per current job. A future retry needs a new authorized attempt or job identity and a link to the original. Preserve checkpoints, disposition and provenance independently of user-facing text. Cancellation competes with claim/verification under the write transaction. A receipt with possible effects requires reconciliation before repetition. Knowledge delivery can link the immutable operation digest and result reference without implying that a fact was externally verified.
+
+A future acceptance fixture should use a synthetic mission and owner-issued bounded scope. Generate a subgoal, stage a plan, check deterministic evidence, checkpoint, cancel during a second step, restore, and resume after verifying the grant and ledger. Assert no cross-project reads, no unapproved effects, no replay of a completed effect, an auditable grant lineage, verified sources and an explicit result disposition. This fixture defines evidence for later work. The current runtime includes no autonomous mission or scheduler.

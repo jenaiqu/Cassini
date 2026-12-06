@@ -6,7 +6,7 @@ All six controlled cases passed during M3. The fixture measures wiring and deter
 
 ## Future operator-run local test
 
-The provisional target is an NVIDIA GTX 1660 with approximately 6 GB VRAM, 16 GB system RAM, a 4–5B parameter model at 4-bit quantization and a 4,096-token context. Qwen3.5 4B is a candidate subject to local availability, backend compatibility and operator evaluation. No hardware fit, quality, GPU utilization, energy consumption or model latency was verified in this session.
+The primary general-purpose model now targets **at least 6 billion parameters**. The reported workstation has an NVIDIA GTX 1660 with approximately 6 GB VRAM and 16 GB system RAM. Start with an approved quantized candidate and record CPU/GPU offload and actual usable context. Treat 4,096 tokens as a starting test point. The earlier 4–5B candidate is historical. Workstation measurements and the staged procedure are in the [pre-M5 acceptance plan](PRE_M5_ACCEPTANCE.md).
 
 When the owner has a running, authorized llama.cpp or Ollama OpenAI-compatible local server, set the port and exact served model identifier in a dedicated evaluation TOML file. Use a local loopback base URL and configure both roles. Example:
 

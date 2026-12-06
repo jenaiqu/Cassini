@@ -1,34 +1,32 @@
 ## Done
 
-Implemented M4 A–I on local main from `ba474ab`. T01–T78 remain the accepted implementation baseline.
+Completed the pre-M5 hardening and optimization pass on local main from `c4219f0`. M4 remains the current operational milestone. The final documentation checkpoint is titled `checkpoint: pre-M5 Record acceptance and workstation gates`.
 
-| Package | Checkpoint | Accepted work |
-| --- | --- | --- |
-| A–B | `bd6a9fa` | Typed contracts, fixed capability registry and bounded plan parser |
-| C–E | `9e41b31` | Resolved effects, owner approval, durable scoped job state and private scratch adapter |
-| F–G | `2ef4491` | Explicit planning and staging, service and permanent CLI |
-| H | `dd1f06d` | Terminal, crash recovery, migration, audit and negative authorization tests |
-| I | Final M4 acceptance commit | Paired benchmark, regression and operator handoff |
+| Checkpoint | Scope |
+| --- | --- |
+| `47932b0` | Scratch sidecar and preview checks, cancellable pending planning receipts and batched conversation listing |
+| `5fcb175` | Atomic admission of planned jobs and links, reader-only schema reopen and contention coverage |
+| `4228ece` | Deferred runtime imports, bounded Knowledge Web sort projection and paired benchmark fixtures |
 
-[M4 acceptance](docs/M4_ACCEPTANCE.md) · [CLI guide](docs/M4_OPERATIONS.md) · [Performance](docs/M4_PERFORMANCE.md)
+[Hardening and M5 readiness contract](docs/PRE_M5_HARDENING.md) · [Performance](docs/PRE_M5_PERFORMANCE.md) · [Acceptance](docs/PRE_M5_ACCEPTANCE.md)
 
 ## Blocked
 
-Scratch remains gated to verified private POSIX storage. Windows ACL and workstation restore validation and real local-model evaluation are pending. External tools, remote clients, paid inference and autonomous objectives are deferred.
+Windows scratch enablement awaits a verified Windows local-owner, ACL and terminal boundary. Windows restore and real 6B-or-larger local inference require the intended workstation. Broad FTS remains workload dependent. Ordinary-turn medians were higher in the two Cloud comparisons, so repeat paired tests on stable target storage before attributing the difference to the runtime.
 
 ## Test result
 
 ```text
-697 passed in 18.33s
+704 passed in 24.02s
 All checks passed!
 ```
 
-Both size checks, Python compilation, eight CLI smoke checks and six synthetic M3 evaluation cases passed. Frozen contracts, architect-owned permission and spend code, existing tests and existing specs match baseline bytes. Benchmarks used disposable SQLite stores and fake providers. No external inference was invoked.
+Both size checks, compilation, nine offline CLI checks and six synthetic evaluation cases passed. All 89 selected baseline files match byte-for-byte, including the frozen contracts, existing tests and specs, permission broker and spend guard. A coordinated three-store restore verified continuity, identities, persistent records, referential integrity and SQLite integrity.
 
 ## Deviations
 
-Each enabled operation has one foreground attempt. Reconciliation uses the same SQLite writer lock as verification and completion to prove whether an enabled effect committed. A fresh request and approval are required after confirmed nonexecution. This relies on all enabled writes sharing the database transaction. Scratch approval also binds to the database file identity, so grants in a separately restored copy cannot authorize writes.
+No schema bump was needed. The Knowledge Web change retains a bounded ranking projection for broad requests and the existing status-filtered query. Timing on the same 100,000-record database showed a small selective lookup cost and an improvement for the measured broad two-term query. Scratch approval stays gated to the local private POSIX store.
 
 ## Questions for the architect
 
-No unresolved decision blocks the implemented local capabilities. Preserve the measurement fixtures for the separately commissioned post-M4 hardening pass. Validate Windows storage ownership, privacy and restore before enabling writes on that platform.
+No decision blocks the current local features. Before implementing M5, use the documented mission-authority ancestry and stable operational identities. Complete workstation privacy, restoration and live-model validation before deployment.

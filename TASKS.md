@@ -78,3 +78,15 @@ The M3 assignment authorized implementation, new tests and grouped checkpoints f
 | I | DONE | Final M4 acceptance commit · Quality, performance and handoff |
 
 See the [M4 acceptance report](docs/M4_ACCEPTANCE.md) for platform and deployment limits.
+
+## Pre-M5 hardening and optimization
+
+| Phase | Status | Checkpoint |
+| --- | --- | --- |
+| Baseline and review | DONE | `c4219f0` · 697 baseline tests passed |
+| Security, integrity and recovery | DONE | `47932b0`, `5fcb175` |
+| Profile-driven optimization | DONE | `47932b0`, `4228ece` |
+| Platform and M5 readiness | DONE WITH LIMITATIONS | Final pre-M5 acceptance checkpoint |
+| Integration and acceptance | DONE | Final pre-M5 acceptance checkpoint · 704 tests passed |
+
+See [pre-M5 acceptance](docs/PRE_M5_ACCEPTANCE.md) for the pending Windows and live-model gates.
