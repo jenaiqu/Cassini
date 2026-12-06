@@ -1,16 +1,21 @@
+from __future__ import annotations
+
 import argparse
 import json
 import sqlite3
 import sys
 from dataclasses import asdict
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from cassini import __version__
 from cassini.brain_contracts import BrainError
 from cassini.config import Config, ConfigError, load_config
 from cassini.knowledge_types import KnowledgeError
-from cassini.runtime import Quasar
 from cassini.runtime_contracts import Interaction, Outcome, RuntimeError
+
+if TYPE_CHECKING:
+    from cassini.runtime import Quasar
 
 
 def _generation(parser: argparse.ArgumentParser) -> None:
@@ -217,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
         config = load_config(args.config) if needs_config and args.config.exists() else None
         if args.command == "models":
             return _models(config)
+        from cassini.runtime import Quasar
+
         with Quasar(args.data_dir, config) as runtime:
             return _dispatch(runtime, args)
     except KeyboardInterrupt:

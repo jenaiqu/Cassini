@@ -3,7 +3,7 @@ from dataclasses import asdict, dataclass
 
 from cassini.brain_rules import query_words
 from cassini.knowledge_graph import KnowledgeGraph
-from cassini.knowledge_schema import CURRENT
+from cassini.knowledge_schema import CURRENT, CURRENT_COLUMNS, CURRENT_FROM
 from cassini.knowledge_types import (
     KINDS, LIFECYCLE, STATUS, Entity, KnowledgeError, integer, one_of, read_json,
 )
@@ -43,9 +43,17 @@ class KnowledgeWeb(KnowledgeGraph):
             args.append(" OR ".join(f'"{word}"' for word in words))
             order = "bm25(kw_fts), e.id"
         args.append(limit)
+        predicate = " AND ".join(where)
+        if query.text and query.status is None:
+            sql = f"""SELECT {CURRENT_COLUMNS} {CURRENT_FROM}
+                JOIN (SELECT e.rowid AS key,bm25(kw_fts) AS score {CURRENT_FROM}
+                      JOIN kw_fts ON kw_fts.rowid=e.rowid WHERE {predicate}
+                      ORDER BY score,e.id LIMIT ?) AS ranked ON ranked.key=e.rowid
+                ORDER BY ranked.score,e.id"""
+        else:
+            sql = f"{sql} WHERE {predicate} ORDER BY {order} LIMIT ?"
         with self.store.transaction(write=False) as db:
-            rows = db.execute(f"{sql} WHERE {' AND '.join(where)} "
-                              f"ORDER BY {order} LIMIT ?", args)
+            rows = db.execute(sql, args)
             return [self.store.entity(row) for row in rows]
 
     def similar(self, id: str, *, project: str | None = None, limit: int = 10) -> list[dict]:

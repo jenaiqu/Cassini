@@ -46,14 +46,15 @@ CORE = (
 
 # A validation cites a specific version of evidence. When that evidence is
 # corrected the stamp remains in history and ceases to establish current status.
-CURRENT = """SELECT e.id,e.kind,e.project,e.visibility,e.origin,e.revision,r.text,r.data,
+CURRENT_COLUMNS = """ e.id,e.kind,e.project,e.visibility,e.origin,e.revision,r.text,r.data,
     r.source_id,r.source_revision,COALESCE((
       SELECT v.status FROM kw_validation v JOIN kw_entity ev ON ev.id=v.evidence AND ev.revision=v.er
       JOIN kw_revision proof ON proof.entity=ev.id AND proof.seq=ev.revision
       JOIN kw_entity src ON src.id=proof.source_id AND src.revision=proof.source_revision
       WHERE v.entity=e.id AND v.rev=e.revision ORDER BY v.id DESC LIMIT 1), r.basis) AS status,
-    r.lifecycle,r.reason,r.at,e.created FROM kw_entity e
-    JOIN kw_revision r ON r.entity=e.id AND r.seq=e.revision"""
+    r.lifecycle,r.reason,r.at,e.created"""
+CURRENT_FROM = "FROM kw_entity e JOIN kw_revision r ON r.entity=e.id AND r.seq=e.revision"
+CURRENT = f"SELECT {CURRENT_COLUMNS} {CURRENT_FROM}"
 
 
 def migrate(db: sqlite3.Connection) -> str:
