@@ -1,26 +1,26 @@
 ## Done
 
-Implemented the local M6 checkpoint from `1911e4f`. `60ad16c` adds opt-in launcher policy, fenced scheduling over M4/M5, local diagnostic scans and experiment specifications with receipt verification. `d932602` adds foreground priority within a shared runtime. The closing checkpoint records owner decisions, benchmark results and remaining release gates.
+Advanced M6 from clean local main at `ad5274f`. Checkpoint `8cd7a02` adds Linux per-user startup, POSIX resource reservations, recurring diagnostics and resumable research over existing objectives. `ed279fa` hardens native startup path and conflict checks. The final documentation checkpoint records acceptance evidence and remaining gates.
 
-[Acceptance](docs/M6_ACCEPTANCE.md) · [Operations](docs/M6_OPERATIONS.md) · [Decision register and authority matrix](docs/M6_DECISIONS.md)
+[Acceptance](docs/M6_ACCEPTANCE.md) · [Performance](docs/M6_PERFORMANCE.md) · [Operations](docs/M6_OPERATIONS.md) · [Authority matrix](docs/M6_DECISIONS.md)
 
 ## Blocked
 
-M6 release acceptance remains open. Native startup registration, cross-process resource coordination, continuous maintenance, and richer research and recovery orchestration remain incomplete. Windows ACL and restore acceptance and live 6B-or-larger evaluation require the target platform. Stage 3 software execution requires separate owner authorization and isolation verification.
+Full M6 release acceptance remains open. Windows native startup, private storage and restore and live 6B+ evaluation need the target workstation. Broader resource telemetry, diagnostic breadth, autonomous recovery policies and evaluation remain incomplete. Stage 3 needs separate authorization and verified isolation.
 
 ## Test result
 
 ```text
-740 passed in 21.86s
+747 passed in 20.90s
 All checks passed!
 ```
 
-Both size checks, compilation, CLI smoke, six synthetic M3 cases and protected baseline comparisons passed. Measured local status, empty tick and deterministic verified work with zero provider calls.
+Both size checks, compilation, CLI smoke, six synthetic evaluation cases and 93 protected baseline comparisons passed. Tests exercised isolated native registration, cross-process lock cleanup, maintenance across restart and transactional stale-evidence replacement within a research session.
 
 ## Deviations
 
-A schedule covers one existing eligible mission child with a bounded duration. Profiles set polling cadence with a fixed disk floor. The automatic launcher flag respects durable local owner consent. Native host boot integration remains open. An experiment evaluates an existing verified M4 receipt and exposes no new execution adapter.
+Reservations use POSIX kernel locks for one private data directory. Linux XDG is the verified native registration adapter. Research checkpoints link M4 receipts and reuse existing M5 graphs. Continuous scans use exact approved evidence resources. The measured deterministic worker uses zero provider calls.
 
 ## Questions for the architect
 
-Validate Windows ownership, restore and startup on the deployment target. Complete the remaining M6 integration gates before commissioning M7.
+Complete outstanding M6 gates before release. Stage 3 and M7 remain separately commissioned.

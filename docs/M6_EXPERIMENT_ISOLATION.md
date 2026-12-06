@@ -12,3 +12,5 @@ A later proposal must define an input manifest of immutable copies, per-step cap
 | Python virtual environment, temporary directory or subprocess timeout | Useful for dependency isolation, fixture cleanup and test deadlines. They provide no protection against untrusted software reading host files, secrets or network resources. |
 
 Before Stage 3, require a separate owner decision and evidence that a fixture process cannot access host stores or credentials, contact an external destination, outlive cancellation, exhaust host resources or alter production. Define platform-specific acceptance, incident recovery and disabled fallback behavior. No Stage 3 adapter exists in this milestone.
+
+The completion campaign preserved the closed experiment adapter and reran its focused and full regression tests. No new software execution path was introduced. Native startup registers only the fixed background command with an explicit owner opt-in. It does not accept commands from experiment metadata.

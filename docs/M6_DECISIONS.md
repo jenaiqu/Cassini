@@ -24,3 +24,10 @@ The first implementation can proceed under existing local authority once commiss
 | M6-02 experiments | Stage 1 specifications and Stage 2 controlled validation | Existing approved deterministic capability and verified receipt evaluation | Stage 3 new-code execution and artifact deployment require separate authorization and demonstrated isolation. |
 
 [Experiment threat model and alternatives](M6_EXPERIMENT_ISOLATION.md) · [Implementation acceptance](M6_ACCEPTANCE.md)
+
+## Completion decisions
+
+- M6-01 now has a reviewed per-user Linux desktop adapter. Isolated registration, removal and conflict handling passed. Windows integration remains pending.
+- Shared POSIX kernel locks reserve each active slice against interactive chat and extraction in the same data directory. This complements existing durable worker fencing. Provider calls from other runtimes or directories share no reservation.
+- Recurring maintenance uses the existing coordinator and exact granted evidence IDs. Foreground or scheduled reads remain distinct from any knowledge correction.
+- M6-02 retains typed arithmetic receipt verification. Stage 3 remains under the separate approval and isolation decision.

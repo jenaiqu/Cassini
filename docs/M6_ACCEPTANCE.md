@@ -35,3 +35,23 @@ Native startup registration, resource coordination across processes, automatic m
 [Operations](M6_OPERATIONS.md) · [Isolation review](M6_EXPERIMENT_ISOLATION.md) · [M6/M7 boundary](M6_IMPLEMENTATION_PLAN.md#m6m7-boundary)
 
 M6 PARTIALLY COMPLETED — REMAINING WORK DOCUMENTED
+
+## Completion campaign from ad5274f
+
+`8cd7a02` adds per-user Linux native startup, cross-process reservations, recurring maintenance and bounded research. `ed279fa` hardens startup path and conflict handling. The final documentation checkpoint records the following results.
+
+| Campaign gate | Test evidence |
+| --- | --- |
+| Startup and shutdown | Default automatic launch denied. Isolated Linux XDG entry installed and removed idempotently after explicit opt-in and confirmation. Foreign entry preserved. Existing pause, stop, durable lease and competing-worker tests passed. |
+| A · Durable research | Calculation followed by dependent scoped evidence inspection, with a worker restart in between. The final checkpoint retained both verified M4 receipts and the session completed. |
+| B · Evidence change | A queued read was reclaimed after lease expiry and its evidence changed. M5 repaired the plan inside admission, cancelled the old job before any attempt and M4 verified the replacement. The completed calculation remained part of the final checkpoint. |
+| C · Contention | Another process held a foreground reservation. No background slice was admitted. Terminating that process released the reservation and eligible work finished. Shared-runtime priority and one-attempt recovery also passed. |
+| D · Authority and cancellation | Existing expiration, revocation and uncertain-attempt fixtures passed. Cancelling research before admission produced zero jobs. Old lease epochs cannot claim newly fenced work. |
+| E · Maintenance continuity | Recurring diagnostics reopened after restart, collected a changed revision while retaining the older finding and stopped after cancellation. The audit failure rollback fixture still passed. |
+| Experiments | Existing deterministic receipt and scope tests passed, including duplicate specification, cancellation and rejection of command fields. They verify only the existing control and evaluation path. |
+
+**747 passed in 20.90s.** Ruff, compilation, both size checks, six synthetic evaluation cases, CLI smoke and 93 protected baseline comparisons passed.
+
+Release acceptance remains open. The research coordinator runs bounded existing objective graphs with verified receipts. It does not independently formulate new hypotheses or verify scientific conclusions. Maintenance records scoped gaps, retirement and changed evidence snapshots. Fuller duplicate, broken-reference and procedure diagnosis still needs coverage. Coordinated grant loss handling and targeted stale-read repair passed. Automatic retry/backoff and breaker policies remain incomplete. Cross-process reservation coverage is limited to chat, extraction and scheduler slices sharing a private POSIX data directory. Broader CPU/VRAM telemetry, cross-directory fairness, Windows native startup, Windows privacy and restore, and live 6B+ model evaluation remain open. Stage 3 requires separate authorization and demonstrated isolation. M7 has not begun.
+
+[Paired performance](M6_PERFORMANCE.md) · [Operations](M6_OPERATIONS.md) · [Recovery](M6_SECURITY_AND_RECOVERY.md)

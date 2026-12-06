@@ -116,3 +116,7 @@ Design complete with deployment decisions pending. Packages A–J await a separa
 ## M6 local implementation checkpoint
 
 `60ad16c` and `d932602` implement and verify local fenced scheduling, startup policy, scoped diagnostics, and controlled experiment contracts. Full M6 acceptance remains open. [M6 acceptance](docs/M6_ACCEPTANCE.md)
+
+## M6 completion campaign
+
+`8cd7a02` and `ed279fa` extend local scheduling with native Linux startup, cross-process reservations, research checkpoints and recurring maintenance. Release acceptance remains open. [M6 acceptance](docs/M6_ACCEPTANCE.md)
