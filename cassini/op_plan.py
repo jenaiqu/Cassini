@@ -2,7 +2,7 @@
 import re
 from dataclasses import dataclass
 
-from cassini.knowledge_types import read_json, screened
+from cassini.knowledge_types import encoded, read_json, screened
 from cassini.op_contracts import OperationError, arguments, capability
 
 
@@ -18,6 +18,21 @@ class Step:
 class Plan:
     objective: str
     steps: tuple[Step, ...]
+
+
+def _inputs(spec, args, after, steps, contains_key):
+    if not isinstance(args, dict):
+        raise OperationError("Invalid step arguments.")
+    probe = dict(args)
+    for field, value in args.items():
+        if isinstance(value, dict):
+            if (spec.id != "math.multiply" or set(value) != {"step", "field"} or value["field"] != "value"
+                    or value["step"] not in after or not any(
+                        s.id == value["step"] and s.capability == "math.multiply" for s in steps)):
+                raise OperationError("Invalid typed dependency output.")
+            probe[field] = 0
+    arguments(spec, probe, contains_key)
+    return encoded(args)
 
 
 def validate_plan(raw: str, contains_key) -> Plan:
@@ -45,6 +60,6 @@ def validate_plan(raw: str, contains_key) -> Plan:
         if len(set(after)) != len(after) or links > 32:
             raise OperationError("Duplicate or excessive dependencies.")
         spec = capability(row["cap"], row["version"])
-        steps.append(Step(name, spec.id, arguments(spec, row["args"], contains_key), tuple(after)))
+        steps.append(Step(name, spec.id, _inputs(spec, row["args"], after, steps, contains_key), tuple(after)))
         known.add(name)
     return Plan(objective, tuple(steps))

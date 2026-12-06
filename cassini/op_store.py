@@ -45,7 +45,14 @@ def private_store(path: Path) -> bool:
         info = item.lstat()
         if info.st_uid != os.geteuid() or info.st_mode & 0o077 or stat.S_ISLNK(info.st_mode):
             return False
-    return stat.S_ISREG(path.lstat().st_mode) and stat.S_ISDIR(path.parent.lstat().st_mode)
+    for parent in path.absolute().parents:
+        info = parent.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid not in (0, os.geteuid()):
+            return False
+        if info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX:
+            return False
+    info = path.lstat()
+    return stat.S_ISREG(info.st_mode) and info.st_nlink == 1
 
 
 class JobStore:
@@ -61,8 +68,12 @@ class JobStore:
                                    "BEGIN SELECT RAISE(ABORT,'immutable record'); END")
                 db.execute("INSERT INTO op_meta VALUES(1,?)", (uuid4().hex,))
             rows = db.execute("SELECT version,node FROM op_meta").fetchall()
-            if len(rows) != 1 or rows[0]["version"] != 1:
+            if len(rows) != 1 or rows[0]["version"] not in (1, 2):
                 raise OperationError("Unsupported operational schema.")
+            if rows[0]["version"] == 1:
+                db.execute("""CREATE TABLE op_link(plan TEXT NOT NULL REFERENCES op_plan(id),step TEXT NOT NULL,
+                           job TEXT UNIQUE NOT NULL REFERENCES op_job(id),PRIMARY KEY(plan,step))""")
+                db.execute("UPDATE op_meta SET version=2")
             self.node = rows[0]["node"]
 
     @contextmanager

@@ -51,8 +51,11 @@ class Operations:
         binding = ""
         if spec.effect == "create":
             require_private(self.store)
+            identity = self.store.path.stat()
+            binding = f"{identity.st_dev}/{identity.st_ino}"
         if spec.effect == "read":
-            binding = digest(self.evidence(args["entity"], project))
+            proof = self.evidence(args["entity"], project)
+            binding = digest(proof)
         return Action(self.store.node, self.owner, project, job, spec.id, canonical, self.mode, task_mode, binding)
 
     def propose(self, request: str, cap: str, args: dict, *, project=None, task_mode=Mode.LIMITED) -> dict:

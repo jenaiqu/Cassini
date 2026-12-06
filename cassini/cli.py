@@ -64,6 +64,7 @@ def _parser() -> argparse.ArgumentParser:
     resume.add_argument("conversation")
     _generation(resume)
     _memory_options(commands.add_parser("memory", help="Manage persistent memory"))
+    commands.add_parser("ops", add_help=False, help="Local operational jobs and approvals")
     commands.add_parser("knowledge", add_help=False, help="Inspect and maintain structured knowledge")
     models = commands.add_parser("models", help="Inspect configured model targets")
     models.add_subparsers(dest="action", required=True).add_parser("list")
@@ -169,6 +170,9 @@ def _models(config: Config | None) -> int:
 
 
 def _dispatch(runtime: Quasar, args: argparse.Namespace) -> int:
+    if args.command == "ops":
+        from cassini.op_cli import command
+        return command(runtime.operations, args)
     if args.command == "knowledge":
         from cassini.knowledge_cli import knowledge_command
         return knowledge_command(runtime, args)
@@ -195,7 +199,10 @@ def _dispatch(runtime: Quasar, args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args, extra = parser.parse_known_args(argv)
-    if args.command == "knowledge":
+    if args.command == "ops":
+        from cassini.op_cli import parse
+        args = parse(extra, args)
+    elif args.command == "knowledge":
         from cassini.knowledge_cli import parse_knowledge
         args = parse_knowledge(extra, args)
     elif extra:
@@ -204,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Quasar {__version__}")
         return 0
     try:
-        needs_config = args.command in {"ask", "chat", "models", "status", "diagnostics", "knowledge"} or (
+        needs_config = args.command in {"ask", "chat", "models", "status", "diagnostics", "knowledge", "ops"} or (
             getattr(args, "action", None) == "resume"
         )
         config = load_config(args.config) if needs_config and args.config.exists() else None
