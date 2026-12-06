@@ -26,5 +26,13 @@ Checkpoint A–C together after authority/storage review, D–G after model and 
 | Confirmed owner requirement | Expansive objective formation within an approved mission, standing authority within explicit bounds, no self-granted permission, free-only routing, production self-modification subject to separate approval, 6B minimum primary general-purpose model. |
 | Established architectural constraint | M4 owns execution and exact-action approval. Three stores retain existing responsibilities. Platform and live-model claims need target evidence. |
 | Recommended engineering choice | Foreground supervised execution and local evidence only. Start with arithmetic and knowledge inspection. |
-| Requires owner approval | Production grant issuance interface and default duration/use ceilings. Interactive local issuance offers visible consent and needs owner/terminal validation. Offline configuration is simpler to provision but harder to attest and revoke. Recommend interactive issuance with explicit limits and no implicit defaults. Until selected, implement only grant simulation and explicit supervised actions. Store policy inputs explicitly so either choice can migrate without rewriting lineage. |
+| Confirmed owner requirement | Standing grants use explicit local-owner terminal approval, expire after 30 days by default, require interactive renewal and carry no default total action-count cap. |
 | Deferred to M6 or later | Unattended research, wider tool or data access, outbound connectors, deployment and client networking. Each capability needs independent policy and platform acceptance. |
+
+
+## Completion decisions
+
+- Discovery uses exact granted evidence IDs, current Knowledge Web gaps and a bounded page of qualified research metadata. The planner selects a local inspection. No authored research text can authorize an action.
+- Plan repair appends a revision within the same capability and exact resource. It preserves required dependencies, completed receipts and uncertain jobs. Known-no-effect retries have a per-objective repair bound.
+- Project decisions are owner-confirmed append-only history. Source revisions, rationale and single-successor supersession remain inspectable. Project decisions grant no operational authority.
+- Retain mission schema 2 and add a separately versioned extension in the same conversations database. The extension initializes transactionally alongside its first use. Existing M4 tables and frozen contracts stay compatible.

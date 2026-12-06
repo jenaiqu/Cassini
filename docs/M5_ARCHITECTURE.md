@@ -25,3 +25,9 @@ Keep mission, grant, objective, dependency, revision and checkpoint rows beside 
 A checkpoint captures mission and grant revisions, objective and plan revisions, verified progress, pending job IDs, unresolved dispositions and the next proposed step. On restore, start in inspection-only mode and require a fresh authority epoch before work resumes. A cancelled or revoked objective cannot create a new job. Reconcile pending attempts through M4. Never infer completion from missing state or repeat an uncertain effect.
 
 The permanent CLI should expose scoped mission, grant, objective, dependency, checkpoint, cancellation, resumption and evidence inspection over the shared backend. No separate scheduler or transport is required for the initial foreground demonstration. Windows remains a deployment gate for ACLs, backup/restore and scratch approval. A live primary general-purpose model must meet the 6B minimum and pass the target tests. [Target acceptance](PRE_M5_ACCEPTANCE.md)
+
+## Evidence follow-up and decision history
+
+Foreground discovery selects from the existing exact grant scope and records a revision-qualified evidence basis. Adaptive checks examine the latest evidence, recorded dependencies and the M4 attempt disposition. Repair appends a plan revision in the SQLite writer transaction. Completed receipts remain final. Expired or revoked grants, blocked prerequisites and unreconciled effects cannot authorize another claim.
+
+Project decision history lives beside missions in conversations.db. Each confirmed record contains project, node, local owner, rationale, source revisions, approval and an optional superseded predecessor. An immutable unique predecessor link prevents concurrent forks. Source references remain in brain.db. Supersession updates the view through the successor record. It confers no execution rights. [Operational details](M5_OPERATIONS.md) · [Decision register](M5_IMPLEMENTATION_PLAN.md)

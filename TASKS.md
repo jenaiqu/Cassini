@@ -104,3 +104,7 @@ Design complete with owner decisions pending. Packages A–J are proposed for a 
 | I–J | Verified foreground CLI and baseline regressions, extended acceptance pending | Final M5 checkpoint |
 
 [M5 acceptance and remaining work](docs/M5_ACCEPTANCE.md)
+
+## M5 completion pass
+
+Packages A–J accepted for the documented local foreground scope. `2889f8d` adds evidence-driven discovery, adaptive revisions and owner-confirmed project decisions. The final documentation checkpoint records 726 passing tests and workstation gates. [M5 acceptance](docs/M5_ACCEPTANCE.md)
