@@ -14,13 +14,17 @@ from cassini.op_store import private_store, transition
 
 def owner_consent(action: Action) -> bool:
     """Trusted local foreground interaction. Redirected streams cannot supply consent."""
+    return confirm_terminal(action.envelope(), "Private create-only SQLite operation. Review all fields.")
+
+
+def confirm_terminal(payload: dict, title: str) -> bool:
     challenge = uuid4().hex[:12]
     if os.name != "posix":
         raise OperationError("Local owner approval unavailable on this platform.")
     try:
         with open("/dev/tty", "w", encoding="utf-8") as out, open("/dev/tty", encoding="utf-8") as inp:
-            out.write("\nPrivate create-only SQLite operation. Review all fields.\n")
-            out.write(json.dumps(action.envelope(), ensure_ascii=True, indent=2))
+            out.write(f"\n{title}\n")
+            out.write(json.dumps(payload, ensure_ascii=True, indent=2))
             out.write(f"\nApprove this action once by typing {challenge} (anything else rejects): ")
             out.flush()
             return inp.readline(64).strip() == challenge
@@ -40,7 +44,11 @@ def current_action(service, row) -> Action:
     return action
 
 
-def checked_grant(db, action: Action, now: int):
+def checked_grant(db, action: Action, now: int, request: str = ""):
+    if request.startswith("m5:"):
+        from cassini.mission_store import check_job
+
+        check_job(db, action.job, request)
     spec = capability(action.capability)
     requirement = decision(spec, Mode(action.mode), Mode(action.task_mode))
     if requirement == Decision.DENY:
@@ -93,7 +101,7 @@ def finish(service, job, project, attempt):
             raise OperationError("Attempt is no longer running.")
         action = current_action(service, row)
         now = int(time.time())
-        grant = checked_grant(db, action, now)
+        grant = checked_grant(db, action, now, row["request"])
         result = verified_result(service, db, action, grant, now)
         payload = encoded(result)
         if len(payload.encode()) > 16384:

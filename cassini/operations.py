@@ -152,7 +152,7 @@ class Operations:
             if row["state"] not in ("proposed", "queued"):
                 raise OperationError("Job cannot be submitted.")
             action = current_action(self, row)
-            checked_grant(db, action, int(time.time()))
+            checked_grant(db, action, int(time.time()), row["request"])
             if row["state"] != "queued":
                 transition(db, job, "queued")
             return self._receipt(self.row(db, job, project))
@@ -166,7 +166,7 @@ class Operations:
                 raise OperationError("A queued authorized job is required.")
             action = current_action(self, row)
             now, attempt = int(time.time()), uuid4().hex
-            grant = checked_grant(db, action, now)
+            grant = checked_grant(db, action, now, row["request"])
             db.execute("INSERT INTO op_attempt VALUES(?,?,?,?,?,NULL,'started')",
                        (job, attempt, action.fingerprint, grant, now))
             transition(db, job, "running")
