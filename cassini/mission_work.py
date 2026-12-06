@@ -101,6 +101,9 @@ def add_dependency(service, project: str, key: str, objective: str, prerequisite
         if not a["parent"] or not b["parent"] or a["id"] == b["id"]:
             raise OperationError("Dependency requires distinct executable objectives.")
         _ensure_unlinked(db, objective)
+        existing = _dependencies(db, objective)
+        if prerequisite not in existing and len(existing) >= 32:
+            raise OperationError("Objective prerequisite limit reached.")
         cycle = db.execute("""WITH RECURSIVE ancestors(id) AS (
               SELECT ? UNION SELECT d.prerequisite FROM m5_dependency d JOIN ancestors a ON d.objective=a.id)
               SELECT 1 FROM ancestors WHERE id=?""", (prerequisite, objective)).fetchone()

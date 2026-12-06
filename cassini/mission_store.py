@@ -39,6 +39,33 @@ DDL = (
 )
 
 
+EXTENSION_DDL = (
+    """CREATE TABLE m5_extension(version INTEGER PRIMARY KEY CHECK(version=1))""",
+    """CREATE TABLE m5_basis(objective TEXT NOT NULL,version INTEGER NOT NULL,
+       snapshot TEXT NOT NULL, PRIMARY KEY(objective,version),
+       FOREIGN KEY(objective,version) REFERENCES m5_revision(objective,version))""",
+    """CREATE TABLE m5_decision(seq INTEGER PRIMARY KEY,id TEXT UNIQUE NOT NULL,node TEXT NOT NULL,
+       owner TEXT NOT NULL,project TEXT NOT NULL,statement TEXT NOT NULL,rationale TEXT NOT NULL,
+       sources TEXT NOT NULL,previous TEXT UNIQUE REFERENCES m5_decision(id),
+       approved INTEGER NOT NULL,binding TEXT NOT NULL)""",
+    "CREATE INDEX m5_decision_scope ON m5_decision(node,owner,project,seq)",
+    """CREATE TRIGGER m5_decision_immutable BEFORE UPDATE ON m5_decision
+       BEGIN SELECT RAISE(ABORT, 'decision history is immutable'); END""",
+    """CREATE TRIGGER m5_decision_retained BEFORE DELETE ON m5_decision
+       BEGIN SELECT RAISE(ABORT, 'decision history is immutable'); END""",
+)
+
+
+def extension(db) -> None:
+    found = db.execute("SELECT 1 FROM sqlite_master WHERE name='m5_extension'").fetchone()
+    if not found:
+        for statement in EXTENSION_DDL:
+            db.execute(statement)
+        db.execute("INSERT INTO m5_extension VALUES(1)")
+    elif [row[0] for row in db.execute("SELECT version FROM m5_extension LIMIT 2")] != [1]:
+        raise OperationError("Unsupported mission extension version.")
+
+
 def install(store) -> None:
     with store.transaction() as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='m5_meta'").fetchone():

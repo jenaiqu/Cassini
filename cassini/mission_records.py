@@ -19,6 +19,9 @@ def _progress(db, key):
                    JOIN m5_objective o ON o.id=d.objective WHERE o.mission=? ORDER BY d.prerequisite""", (key,)):
         dependencies.setdefault(a, []).append(b)
     states = {row["id"]: row["job_state"] for row in rows}
+    children_by_parent = {}
+    for row in rows:
+        children_by_parent.setdefault(row["parent"], []).append(row["job_state"])
     for row in rows:
         after = dependencies.get(row["id"], [])
         row["after"] = after
@@ -28,8 +31,8 @@ def _progress(db, key):
         elif row["cancelled"] is not None:
             row["state"] = "cancelled"
         elif not row["parent"]:
-            children = [x for x in rows if x["parent"] == row["id"]]
-            row["state"] = "verified" if children and all(x["job_state"] == "completed" for x in children) else "open"
+            children = children_by_parent.get(row["id"], ())
+            row["state"] = "verified" if children and all(state == "completed" for state in children) else "open"
         else:
             blocked = any(states[dep] != "completed" for dep in after)
             row["state"] = row["job_state"] or ("blocked" if blocked else "ready")
