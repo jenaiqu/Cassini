@@ -1,26 +1,26 @@
 ## Done
 
-Completed the M5 architecture and decision pass from clean local main at `0555f5f`. The checkpoint contains Markdown documentation only.
+Implemented the local foreground M5 foundation from `0a962c8`. Checkpoint `935f3a1` adds missions, explicit local approval, standing grants, objective graphs, scoped results and M4 execution enforcement. `ea04e09` extends it with scoped draft adoption, deduplicated decomposition, origin-grant lineage, schema 2, CLI and benchmark tooling. The final checkpoint records additional admission audit rollback and duplicated-workload regressions.
 
-[Architecture](docs/M5_ARCHITECTURE.md) · [Packages and decision register](docs/M5_IMPLEMENTATION_PLAN.md) · [Acceptance](docs/M5_ACCEPTANCE_PLAN.md) · [M5/M6 boundary](docs/M5_M6_BOUNDARY.md)
+[Acceptance and scope](docs/M5_ACCEPTANCE.md) · [CLI](docs/M5_OPERATIONS.md) · [Performance](docs/M5_PERFORMANCE.md)
 
 ## Blocked
 
-Production standing-grant issuance and default grant limits await owner selection. Windows privacy and recovery and live 6B-or-larger inference require target-machine validation.
+Full M5 acceptance remains open. Research-driven objective discovery and automatic replanning, project decision history, expanded fault fixtures and near-limit benchmarking remain incomplete. Production grant issuance on Windows and live 6B-or-larger testing require target validation. M6 remains deferred.
 
 ## Test result
 
 ```text
-704 passed in 20.63s
+712 passed in 19.60s
 All checks passed!
 ```
 
-Both size checks, compilation and whitespace validation passed. Production code, dependencies, contracts, tests and specs are byte-identical to the starting commit.
+Both size checks, compilation, synthetic evaluation and real disposable POSIX terminal smoke passed. Original tests, specs and frozen contracts match the M5 architecture checkpoint.
 
 ## Deviations
 
-The initial proposed demonstration is foreground and local with arithmetic and scoped evidence. Scratch creation retains its exact-action consent. No production authority was added.
+The initial foreground capability scope uses exact, owner-approved arithmetic inputs and evidence IDs. One mission job may be in flight, with one new admission per UTC-second bucket. Graph capacity controls interactive work independently of grant spending or action counts.
 
 ## Questions for the architect
 
-Select the owner grant issuance channel and explicit expiry and use limits before commissioning production standing grants. Begin with Package A's additive contracts once implementation is commissioned.
+No owner decision blocks the verified foreground local subset. Complete the remaining M5 integration gates before advancing to M6.

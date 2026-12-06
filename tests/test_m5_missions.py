@@ -161,3 +161,26 @@ def test_mission_schema_migrates_without_reinterpreting_legacy_objectives(subjec
     with runtime.operations.store.transaction(False) as db:
         assert db.execute("SELECT version FROM m5_meta").fetchone()[0] == 2
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
+
+
+def test_failed_admission_audit_rolls_back_link_job_and_attempt(subject):
+    runtime, service, _ = subject
+    key, grant, _, (first, _), _ = arrange(subject)
+    with runtime.operations.store.transaction() as db:
+        db.execute("CREATE TRIGGER deny_mission_audit BEFORE INSERT ON m5_event "
+                   "WHEN NEW.kind='job_admitted' BEGIN SELECT RAISE(ABORT,'fixture'); END")
+    with pytest.raises(sqlite3.IntegrityError):
+        advance(service,"atlas",key,grant,first)
+    with runtime.operations.store.transaction(False) as db:
+        for table in ("m5_job","op_job","op_attempt"):
+            assert db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
+        assert not db.execute("PRAGMA foreign_key_check").fetchall()
+
+
+def test_limited_graph_rejects_duplicate_workload_under_new_request(subject):
+    runtime, service, _ = subject
+    key, grant, _, _, _ = arrange(subject)
+    with pytest.raises(OperationError, match="already has"):
+        generate(service,"atlas",key,grant,uuid4().hex)
+    assert len(inspect(service,"atlas",key,"progress")) == 3
+    assert not runtime._ledger.totals()

@@ -94,3 +94,13 @@ See [pre-M5 acceptance](docs/PRE_M5_ACCEPTANCE.md) for the pending Windows and l
 ## M5 architecture pass
 
 Design complete with owner decisions pending. Packages A–J are proposed for a separate milestone assignment. [M5 implementation plan](docs/M5_IMPLEMENTATION_PLAN.md)
+
+## M5 implementation checkpoint
+
+| Work packages | Status | Checkpoint |
+| --- | --- | --- |
+| A–C | Implemented for exact-scope foreground missions | `935f3a1`, `ea04e09` |
+| D–H | Partially implemented | `935f3a1`, `ea04e09` |
+| I–J | Verified foreground CLI and baseline regressions, extended acceptance pending | Final M5 checkpoint |
+
+[M5 acceptance and remaining work](docs/M5_ACCEPTANCE.md)
