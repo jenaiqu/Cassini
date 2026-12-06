@@ -3,6 +3,10 @@ import time
 
 from cassini.knowledge_types import identifier
 from cassini.op_contracts import OperationError
+from cassini.op_store import transition
+
+MAX_RECOVERY_RETRIES = 2
+RETRY_BASE_SECONDS = 5
 
 DDL = (
     "CREATE TABLE bg_schema(version INTEGER PRIMARY KEY CHECK(version=1))",
@@ -69,3 +73,30 @@ def check_fence(db, job: str, fence: tuple[str, int] | None) -> None:
             or fence != (row["live_worker"], row["live_epoch"])
             or row["paused"] or row["state"] != "claimed" or now >= min(row["deadline"],row["expires"])):
         raise OperationError("Background worker or schedule is inactive.")
+
+
+
+def cancel_unstarted(db, job: str | None) -> None:
+    if job and db.execute("""SELECT 1 FROM op_job WHERE id=? AND state='queued'
+                             AND NOT EXISTS(SELECT 1 FROM op_attempt WHERE job=?)""", (job,job)).fetchone():
+        transition(db,job,"cancelled")
+
+
+def retry_after_contention(db, row, now: int) -> tuple[str, str]:
+    remaining = row["remaining"]
+    if remaining <= 0:
+        cancel_unstarted(db,row["job"])
+        return "recovery_exhausted", "retry_budget_exhausted"
+    delay = RETRY_BASE_SECONDS * 2**max(0, MAX_RECOVERY_RETRIES-remaining)
+    if now+delay >= row["expires"]:
+        cancel_unstarted(db,row["job"])
+        return "expired", "retry_exceeds_schedule_deadline"
+    db.execute("UPDATE bg_schedule SET remaining=remaining-1,due=? WHERE id=?", (now+delay,row["id"]))
+    return "ready", "storage_contention_backoff"
+
+
+def failed_without_effect(db, job: str) -> bool:
+    return bool(db.execute("""SELECT 1 FROM op_job j JOIN op_attempt a ON j.id=a.job
+        WHERE j.id=? AND j.state='failed' AND a.disposition='no_effect'
+        AND EXISTS(SELECT 1 FROM op_audit WHERE job=j.id AND kind='storage_contention')""",
+                           (job,)).fetchone())

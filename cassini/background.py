@@ -9,7 +9,9 @@ from uuid import uuid4
 from cassini.background_maintenance import maintain
 from cassini.background_research import progress
 from cassini.background_resources import memory_ready, reserve
-from cassini.background_store import audit, control, install, schedule
+from cassini.background_store import (
+    MAX_RECOVERY_RETRIES, audit, cancel_unstarted, control, failed_without_effect, install, retry_after_contention, schedule,
+)
 from cassini.knowledge_types import KnowledgeError, screened
 from cassini.mission_followup import repair_in_transaction
 from cassini.mission_store import mission, store_identity, valid_grant
@@ -17,7 +19,7 @@ from cassini.mission_work import _job, _next_job, _objective, _version
 from cassini.missions import Missions
 from cassini.op_contracts import OperationError
 from cassini.op_execution import confirm_terminal
-from cassini.op_store import transition
+from cassini.op_store import transient_contention
 
 # Each profile still admits only one local operation per scheduler slice.
 POLL_SECONDS = {"idle": 30, "balanced": 10, "performance": 3}
@@ -81,8 +83,8 @@ class Background:
                 raise OperationError("Existing schedule has different authority.")
             return existing["id"]
         now, id_ = int(time.time()), uuid4().hex
-        db.execute("INSERT INTO bg_schedule VALUES(?,?,?,?,?,?,'ready',?,?,1,NULL,NULL)",
-                   (id_, self.ops.owner, project, key, child, grant, now, expires))
+        db.execute("INSERT INTO bg_schedule VALUES(?,?,?,?,?,?,'ready',?,?,?,NULL,NULL)",
+                   (id_, self.ops.owner, project, key, child, grant, now, expires, MAX_RECOVERY_RETRIES))
         audit(db, self.ops.owner, id_, "scheduled")
         return id_
 
@@ -99,10 +101,8 @@ class Background:
     def _cancel(self, db, row):
         if row["state"] in ("ready", "claimed", "blocked"):
             state = self._outcome(db,row,"cancelled")
-            if state == "cancelled" and row["job"]:
-                prior = db.execute("SELECT state FROM op_job WHERE id=?", (row["job"],)).fetchone()
-                if prior and prior["state"] == "queued":
-                    transition(db,row["job"],"cancelled")
+            if state == "cancelled":
+                cancel_unstarted(db,row["job"])
             self._record(db,row,state,"owner_cancel")
 
     def retry(self, project: str, key: str) -> dict:
@@ -159,7 +159,8 @@ class Background:
 
     def _record(self, db, row, state, reason):
         db.execute("UPDATE bg_schedule SET state=?,reason=? WHERE id=?", (state, reason, row["id"]))
-        audit(db,self.ops.owner,row["id"],state)
+        event = "recovery_retry_scheduled" if reason == "storage_contention_backoff" else state
+        audit(db,self.ops.owner,row["id"],event)
 
     def _admit(self, db, screen, fence):
         row = mission(db,self.ops,screen["mission"],screen["project"])
@@ -168,9 +169,13 @@ class Background:
         prior = _job(db,child["id"],_version(db,child["id"])["version"])
         if prior and prior["id"] != screen["job"]:
             raise OperationError("The objective already has foreground work.")
-        if prior and prior["state"] == "queued":
+        if prior and prior["grant_id"] != screen["grant_id"]:
+            raise OperationError("Existing attempt uses different authority.")
+        recovering = (prior and screen["reason"] == "storage_contention_backoff"
+                      and failed_without_effect(db,prior["id"]))
+        if prior and (recovering or prior["state"] == "queued"):
             change = repair_in_transaction(db,self.missions,row,child["id"])
-            if change["state"] not in ("unchanged","revised"):
+            if change["state"] not in ("unchanged","revised") or (recovering and change["state"] != "revised"):
                 raise OperationError("Queued work requires reconciliation.")
         job = _next_job(db,self.missions,row,child,screen["grant_id"])
         changed = db.execute("""INSERT INTO bg_binding VALUES(?,?,?,?) ON CONFLICT(job) DO UPDATE
@@ -197,15 +202,24 @@ class Background:
                 return None
             observed = self._outcome(db,row,None)
             if observed or now >= row["expires"]:
+                if not observed:
+                    cancel_unstarted(db,row["job"])
                 self._record(db,row,observed or "expired","observed_state")
+                return None
+            if row["state"] == "claimed" and failed_without_effect(db,row["job"]):
+                self._record(db,row,*retry_after_contention(db,row,now))
                 return None
             db.execute("SAVEPOINT background_admission")
             try:
                 job = self._admit(db,row,fence)
-            except KnowledgeError:
+            except (KnowledgeError, sqlite3.Error) as exc:
+                retryable = transient_contention(exc)
+                if not retryable and not isinstance(exc, KnowledgeError):
+                    raise
                 db.execute("ROLLBACK TO background_admission")
                 db.execute("RELEASE background_admission")
-                self._record(db,row,"blocked","admission_rejected")
+                outcome = retry_after_contention(db,row,now) if retryable else ("blocked","admission_rejected")
+                self._record(db,row,*outcome)
                 return None
             db.execute("RELEASE background_admission")
             return row,job
@@ -225,17 +239,28 @@ class Background:
         if not selected:
             return None
         row,job = selected
+        retryable = False
         try:
             receipt = self.ops.run(job,project=row["project"],fence=fence)
-        except (KnowledgeError, sqlite3.Error):
+        except (KnowledgeError, sqlite3.Error) as exc:
+            retryable = transient_contention(exc)
             receipt = None
         with self.ops.store.transaction() as db:
             live = control(db,self.ops.owner)
             current = schedule(db,self.ops.owner,row["project"],row["id"])
             if fence == (live["worker"],live["epoch"]) and current["state"] == "claimed":
-                state = self._outcome(db,current,"blocked")
-                self._record(db,current,state,"verified" if state == "completed" else "inspect_attempt")
+                self._settle(db,current,job,retryable)
         return receipt
+
+    def _settle(self, db, row, job, retryable):
+        state = self._outcome(db,row,"blocked")
+        if state == "blocked" and (failed_without_effect(db,job) or (
+            retryable and db.execute("""SELECT 1 FROM op_job WHERE id=? AND state='queued'
+                          AND NOT EXISTS(SELECT 1 FROM op_attempt WHERE job=?)""", (job,job)).fetchone()
+        )):
+            self._record(db,row,*retry_after_contention(db,row,int(time.time())))
+        else:
+            self._record(db,row,state,"verified" if state == "completed" else "inspect_attempt")
 
     def serve(self, *, automatic: bool = False, once: bool = False, stop: Event | None = None) -> None:
         stop = stop or Event()

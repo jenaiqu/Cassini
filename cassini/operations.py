@@ -12,7 +12,7 @@ from cassini.op_contracts import CATALOG, Action, OperationError, arguments, cap
 from cassini.op_execution import (
     checked_grant, current_action, finish, owner_consent, reconcile, require_private,
 )
-from cassini.op_store import JobStore, audit, private_store, scoped, transition
+from cassini.op_store import JobStore, audit, private_store, scoped, transient_contention, transition
 
 
 class Operations:
@@ -177,7 +177,10 @@ class Operations:
             with self.store.transaction() as db:
                 row = self.row(db, job, project)
                 if row["state"] == "running":
-                    audit(db, job, "storage_failure" if isinstance(exc, sqlite3.Error) else "validation_failure")
+                    failure = "storage_failure" if isinstance(exc, sqlite3.Error) else "validation_failure"
+                    if fence and transient_contention(exc):
+                        failure = "storage_contention"
+                    audit(db, job, failure)
                     reconcile(db, row, "failed")
             raise OperationError("Attempt failed. Inspect its durable receipt.") from None
         return self.inspect(job, project=project)

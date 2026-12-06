@@ -10,6 +10,13 @@ from uuid import uuid4
 from cassini.op_contracts import OperationError
 
 
+def transient_contention(error: BaseException) -> bool:
+    code = getattr(error, "sqlite_errorcode", 0)
+    return isinstance(error, sqlite3.OperationalError) and (code & 0xff) in (
+        sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED,
+    )
+
+
 DDL = (
     "CREATE TABLE op_meta(version INTEGER PRIMARY KEY,node TEXT NOT NULL)",
     """CREATE TABLE op_job(id TEXT PRIMARY KEY,owner TEXT NOT NULL,project TEXT NOT NULL,request TEXT NOT NULL,
