@@ -1,26 +1,26 @@
 ## Done
 
-Completed the pre-M6 architecture pass from clean local main at `b8bd78a`. M5 implementation checkpoint `2889f8d` supplies scoped foreground discovery and repair. The M6 package inventory, dependencies, persistence, security, recovery, resource coordination and acceptance criteria are recorded at the final documentation checkpoint.
+Implemented the local M6 checkpoint from `1911e4f`. `60ad16c` adds opt-in launcher policy, fenced scheduling over M4/M5, local diagnostic scans and experiment specifications with receipt verification. `d932602` adds foreground priority within a shared runtime. The closing checkpoint records owner decisions, benchmark results and remaining release gates.
 
-[Architecture](docs/M6_ARCHITECTURE.md) · [Packages A–J](docs/M6_IMPLEMENTATION_PLAN.md) · [Security and recovery](docs/M6_SECURITY_AND_RECOVERY.md) · [Acceptance](docs/M6_ACCEPTANCE_PLAN.md) · [Decision register](docs/M6_DECISIONS.md)
+[Acceptance](docs/M6_ACCEPTANCE.md) · [Operations](docs/M6_OPERATIONS.md) · [Decision register and authority matrix](docs/M6_DECISIONS.md)
 
 ## Blocked
 
-Actual Windows private-storage and three-store restore acceptance and live evaluation of a 6B-or-larger local model remain open. Unattended startup policy and any expanded software-experiment capabilities need separate owner decisions. These do not block a commissioned local implementation of A–B.
+M6 release acceptance remains open. Native startup registration, cross-process resource coordination, continuous maintenance, and richer research and recovery orchestration remain incomplete. Windows ACL and restore acceptance and live 6B-or-larger evaluation require the target platform. Stage 3 software execution requires separate owner authorization and isolation verification.
 
 ## Test result
 
 ```text
-726 passed in 20.78s
+740 passed in 21.86s
 All checks passed!
 ```
 
-Both size checks, compilation and whitespace validation passed. The checkpoint is documentation only. Existing production behavior, frozen contracts, tests and dependencies match `b8bd78a`.
+Both size checks, compilation, CLI smoke, six synthetic M3 cases and protected baseline comparisons passed. Measured local status, empty tick and deterministic verified work with zero provider calls.
 
 ## Deviations
 
-The repository uses decision registers in milestone documentation. No standalone charter or ADR directory was present. The dedicated M6 decision register follows that convention. The recommended first worker uses explicit launch, one shared inference slot and existing local read/deterministic capabilities.
+A schedule covers one existing eligible mission child with a bounded duration. Profiles set polling cadence with a fixed disk floor. The automatic launcher flag respects durable local owner consent. Native host boot integration remains open. An experiment evaluates an existing verified M4 receipt and exposes no new execution adapter.
 
 ## Questions for the architect
 
-Before deployment, decide whether unattended startup is authorized after the target platform passes its gates. Commission Package A separately to begin implementation. Expanded software experiments need separate authority.
+Validate Windows ownership, restore and startup on the deployment target. Complete the remaining M6 integration gates before commissioning M7.

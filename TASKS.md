@@ -112,3 +112,7 @@ Packages A–J accepted for the documented local foreground scope. `2889f8d` add
 ## Pre-M6 architecture
 
 Design complete with deployment decisions pending. Packages A–J await a separate implementation assignment. [Implementation plan](docs/M6_IMPLEMENTATION_PLAN.md) · [Decision register](docs/M6_DECISIONS.md)
+
+## M6 local implementation checkpoint
+
+`60ad16c` and `d932602` implement and verify local fenced scheduling, startup policy, scoped diagnostics, and controlled experiment contracts. Full M6 acceptance remains open. [M6 acceptance](docs/M6_ACCEPTANCE.md)

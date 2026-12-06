@@ -9,7 +9,18 @@ These records follow the repository's architecture decision-register convention.
 | Engineering · One shared inference slot initially | Multiple slots may improve throughput but risk interactive latency and VRAM failure. | Preserve foreground priority and establish measured limits before tuning. An uninterruptible running call can delay admission. | runtime, gateway, future resource controller. Recommended. |
 | Engineering · Diagnose first and retain provenance | Live rewriting can erase contrary evidence. Read-only scans with linked findings preserve replayability. | Reuse M3 learning for reviewed repairs. Findings require cursor, retention and deduplication policy. | knowledge_query, knowledge_graph, learning, future maintenance. Recommended. |
 | Engineering · Failures use observed disposition | Blind retry is easy but unsafe across interruptions. Operator-only recovery can stall routine work. | Permit bounded repair when no effect is proved. A possible effect goes to reconciliation. | mission_followup, operations, future recovery. Recommended. |
-| Owner approval pending · Unattended deployment | An explicit worker session gives clear consent. OS-level startup is more convenient but may continue work after reboot. | Implement the explicit session first. Confirm unattended startup policy after actual Windows ACL, restore, cancellation and resource acceptance. | Future launcher and platform adapters. Pending for deployment only. |
-| Owner approval pending · Expanded experiments | In-process fixtures work within the current registry. Isolated software experiments would need a new capability and explicit authority. | Keep synthetic/local experiments as the M6 gate. Decide any broader execution scope separately. | Registry and future evaluation runner. Deferred. |
+| M6-01 · Owner confirmed opt-in automatic startup | An explicit worker session gives clear consent. OS-level startup is more convenient but may continue work after reboot. | Implement the explicit session first. Require explicit owner opt-in and separate owner action for host startup registration. Keep Windows ACL, restore and cancellation as release gates. | background, background_cli, background_store. Local opt-in and launcher entry verified. Native registration pending. |
+| M6-02 · Owner confirmed staged experimental controls | In-process fixtures work within the current registry. Isolated software experiments would need a new capability and explicit authority. | Implement specifications and controlled verification for existing capabilities. Run malformed input, authority, isolation policy, cancellation, audit and replay tests. Stage 3 needs separate approval. | experiment and M4 receipts. Stage 1 and bounded Stage 2 implemented. See the isolation review below. |
 
 The first implementation can proceed under existing local authority once commissioned. Required platform evidence and owner deployment decisions gate rollout, while current model, client and deployment requirements remain in [M6/M7 boundary](M6_IMPLEMENTATION_PLAN.md#m6m7-boundary).
+
+
+## Milestone authority matrix
+
+| Area | Authorized implementation | Authorized runtime operation | Separate approval or deferred |
+| --- | --- | --- | --- |
+| M6-01 startup | Durable local policy, worker entry, lifecycle and recovery | Manual start, and automatic entry after explicit terminal opt-in | Owner initiates any OS registration. Native Windows registration and workstation acceptance remain open. |
+| Background work | Fenced coordination over existing M4 and M5 services | Current exact resource, mission, grant and action permissions only | A startup setting confers no execution authority. |
+| M6-02 experiments | Stage 1 specifications and Stage 2 controlled validation | Existing approved deterministic capability and verified receipt evaluation | Stage 3 new-code execution and artifact deployment require separate authorization and demonstrated isolation. |
+
+[Experiment threat model and alternatives](M6_EXPERIMENT_ISOLATION.md) · [Implementation acceptance](M6_ACCEPTANCE.md)
