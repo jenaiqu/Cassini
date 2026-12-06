@@ -1,57 +1,41 @@
 ## Done
 
-Quasar post-M2 corrective pass on local `main`, starting at `c05f345`. T01–T26 remain DONE. T27–T33 are complete. Wall-clock times are December 5, 2026 in Central Standard Time.
+Quasar M3 completed 15 work packages, A–O (T34–T78), on local `main`. Baseline `5d09aed` passed 633 tests before M3 work. The final production changes are at `ce88dba`, and the complete acceptance suite is at `5a2d326`. The final documentation commit is titled `checkpoint: T78 Record M3 acceptance, measurements and handoff`.
 
-| Task | Checkpoint | Start → end (CST) | Change and verified full suite |
+The intervals below are wall-clock checkpoint windows on December 5, 2026 in America/Chicago (UTC−06:00). Resumed sessions and benchmark time are included.
+
+| Gate | Start → end (CST) | Checkpoint | Result |
 | --- | --- | --- | --- |
-| T27 | `b007677` | 15:56:46 → 15:57:24 | Protect assembled context against known configured credentials. 605 passed in 12.80s. |
-| T28 | `e65d454` | 15:57:38 → 15:58:09 | Skip paid smoke targets before key lookup and dispatch. 607 passed in 12.15s. |
-| T29 | `edffa2d` | 15:58:26 → 15:59:16 | Bypass ambient proxies for explicit loopback endpoints. 615 passed in 12.69s. |
-| T30 | `ee2bc65` | 15:59:16 → 16:00:20 | Private new storage modes verified on Linux, including SQLite sidecars. 618 passed in 11.75s. |
-| T31 | `582e53c` | 16:00:20 → 16:01:22 | Bound HTTP response reads and preserve incomplete-response handling. 626 passed in 12.76s. |
-| T32 | `2e7fc57` | 16:01:22 → 16:02:45 | Count stored conversations using one validated header scan. 631 passed in 12.87s. |
-| T33 | `924ff78` | 16:02:45 → 16:03:50 | Stream compact pin rows and keep running context size. 633 passed in 13.60s. |
+| A · T34 | 16:24:30 → 16:24:56 | `14d8e94` | Verified baseline and chose the existing brain database. |
+| B · T35–T42 | 16:24:56 → 16:28:43 | `97a2ca1` | Source snapshots, integrity, graph and migration. Full suite 639 passed. |
+| C · T43–T50 | 16:28:43 → 16:30:58 | `7ec855b` | Acquisition, proposals, consolidation and procedural outcomes. Integrity and learning tests passed. |
+| D · T48, T51–T57 | 16:30:58 → 16:34:55 | `4a9654d` | Reasoning, bounded references and explicit extraction. Full suite 655 passed. |
+| E · T58–T64 | 16:34:55 → 16:38:29 | `f088841` | Selective exchange, permanent CLI and offline evaluation. |
+| F · T65–T77 | 16:38:29 → 21:36:51 | `ce88dba` | Batched reads, bounded traversal, source-revision invalidation, processing receipts, crash recovery and reproducible benchmarks. Full suite 671 passed. |
+| F · T77–T78 | 21:36:51 → 21:41:19 | `5a2d326` | Final benchmark pass, controlled integration scenarios A–H and full regression. |
+| F · T78 | 21:41:19 → 21:43:41 | final documentation checkpoint | Completed the acceptance record, operator guide and independent backup/restore check. |
 
-See [Corrective acceptance and measurements](docs/POST_M2_CORRECTIVE_ACCEPTANCE.md) for each root cause, files, tests, results and limitations. The original review, baseline and plan are preserved.
+The architecture, eight scenario demonstrations, package mapping and performance measurements are documented in [M3 acceptance](docs/M3_ACCEPTANCE.md), [architecture](docs/M3_ARCHITECTURE.md), [learning/CLI](docs/M3_LEARNING.md), [benchmarks](docs/M3_PERFORMANCE.md) and [local-model evaluation](docs/M3_LOCAL_MODEL.md).
 
 ## Blocked
 
-None of the seven corrective tasks. Windows ACL enforcement and real model behavior remain unverified. M3 was not started.
+No assigned M3 package is blocked. Live-model evaluation, deployment on the target GTX 1660 and Windows ACL/restore verification remain unverified. Broad full-text ranking is the measured scale limitation. At 100,000 entities a common-term search took 190.45 ms median, compared with 0.54 ms for a selective search.
 
 ## Test result
 
-Integrated checks ran 16:04:43 → 16:04:59 CST.
-
 ```text
-633 passed in 13.53s
+673 passed in 15.05s
 All checks passed!
-Compilation and all five offline CLI/diagnostic smoke checks passed
-240 byte-identical rendered context blocks and 20 identical recall results
 ```
 
-Both size checks exited zero. Existing tests, existing specs, the three frozen contract modules, the permission broker and SpendGuard are unchanged. This pass added seven specifications and seven regression files. Network verification used controlled loopback fixtures. No real credential file or inference service was accessed.
+Both existing size checks, Python compilation, offline CLI smoke and the six-case synthetic evaluation passed. The matched performance runs recorded one synthetic call per ordinary or grounded turn. The previous 38 test files, 34 spec files, three frozen contracts, permissions.py and spend.py all compared byte-for-byte equal to the starting commit. Frozen brain_contracts.py SHA-256 is `d0a9acef46ac59b55c652136ce578ad3f5fb36e795de632e6cdafb928b1b051c`.
 
-Comparable before → after medians from the same workspace:
-
-| Metric | Before → after |
-| --- | ---: |
-| Status conversation SELECTs at 1,000 conversations | 1,001 → 1 |
-| Status at 1,000 conversations | 11.08 → 4.07 ms |
-| Rare-term block at 10,000 memories | 6.29 → 3.36 ms |
-| Common-term block at 10,000 memories | 16.09 → 13.39 ms |
-| Warm interaction | 6.57 → 6.63 ms |
-| Stub calls | 200 / 200 → 200 / 200 turns |
-| Final RSS / high-water | 22,176 / 22,296 → 22,016 / 22,036 KiB |
+A SQLite backup restored to a separate disposable directory retained a legacy pinned note, a scoped claim, a pending proposal and the logical node ID. SQLite integrity and foreign-key checks passed on that snapshot.
 
 ## Deviations
 
-Status still validates stored headers, so it uses a single grouped header scan rather than a raw aggregate that would hide unsupported records. Existing data directory and DB modes are preserved. The HTTP limit is 8 MiB and an oversized reply is terminal for that submission so an alternate provider is not invoked after a possibly completed response. The before/after workload measures T32 and T33 with the correctness checkpoints present in both builds. Timing variation did not support an end-to-end speedup claim.
-
-The size of the measured warm path did not justify separate resume-header, startup, or ranking changes. No new schema, dependencies, tool execution or paid-routing override were added.
+M3 uses an independent schema marker inside brain.db to preserve the frozen M1 user-version behavior. Related tasks were grouped as authorized. Exchanges support explicit export and local validation. Import, distributed synchronization and trust negotiation are deferred. Model evaluation used the prescribed synthetic provider, with real request assembly, storage and accounting.
 
 ## Questions for the architect
 
-- Validate ACL inheritance and existing paths on the supported Windows versions before publishing a cross-platform privacy claim.
-- Keep live inference verification and strict paid pre-call authorization as separately approved work.
-
-**QUASAR FOUNDATION REACCEPTED WITH DOCUMENTED LIMITATIONS**
+No decision is required to use the tested M3 functionality. Before M4's executable or paid capabilities, define resolved-argument and spend authorization. Before deployment, check the target OS file protections and restore procedure, then run the local-model fixtures with the intended backend, model and context size.

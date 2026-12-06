@@ -44,3 +44,25 @@ Owner "architect" means Claude writes the code. The agent must not touch those t
 
 Task specs live in `specs/T<id>.md`, tests in `tests/test_T<id>.py`.
 Frozen contracts live in `cassini/contracts.py`. `tests/test_contracts.py` and `tests/test_M0_acceptance.py` must always stay green.
+
+## M3 knowledge and learning
+
+The M3 assignment authorized implementation, new tests and grouped checkpoints for T34–T78. The acceptance record maps each package to its tests, measurements and operating limits. [M3 acceptance](docs/M3_ACCEPTANCE.md)
+
+| Package | Task IDs | Status | Delivered capability |
+| --- | --- | --- | --- |
+| A | T34–T35 | DONE | Storage decision, public records and checked invariants |
+| B | T36–T38 | DONE | Entities, typed relationships and additive migration |
+| C | T39–T42 | DONE | Source snapshots, validation, revisions, supersession and contradictions |
+| D | T43–T45 | DONE | Learning policy, acquisition receipts and bounded structured extraction |
+| E | T46–T48 | DONE | Evidence checks, previewed consolidation and structural gap inspection |
+| F | T49–T50 | DONE | Reusable procedures and recorded outcomes |
+| G | T51–T54 | DONE | Bounded graph computation, structured search, deterministic queries and controlled synthesis |
+| H | T55–T57 | DONE | Scoped context, prioritization and runtime integration |
+| I | T58–T59 | DONE | Node identity, explicit selection and exchange validation |
+| J | T60–T61 | DONE | Local-provider configuration and six-case offline evaluation |
+| K | T62–T64 | DONE | Permanent CLI, diagnostics and recoverable processing errors |
+| L | T65–T67 | DONE | Shared storage and gateway, batched lookups and lazy initialization |
+| M | T68–T71 | DONE | Graph, runtime, persistence and recovery measurements through 100,000 entities |
+| N | T72–T75 | DONE | Scoped disclosure, untrusted inputs, concurrency and failure isolation |
+| O | T76–T78 | DONE | Integrated regressions, eight acceptance scenarios and final quality checks |

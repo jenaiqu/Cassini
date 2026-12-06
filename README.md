@@ -100,6 +100,20 @@ directory, files, sidecars, backups and any writable parent or shared
 location. On Windows, verify the directory's inherited ACL grants access only
 to the intended accounts. POSIX mode checks do not verify Windows access.
 
+## Structured knowledge
+
+Use the Knowledge Web to keep a claim with its source, inspect competing evidence, and revise what you learned. Start with private local records. A record marked `reference` can be selected for model context in its exact project. A shareable record can also be exported by ID.
+
+```sh
+python -m cassini knowledge --project orbit acquire preference "Use metric units"
+python -m cassini knowledge --project orbit search "metric"
+python -m cassini knowledge --project orbit pending
+python -m cassini knowledge --project orbit diagnostics
+python -m cassini knowledge --help
+```
+
+See the [learning and CLI guide](docs/M3_LEARNING.md), [architecture and recovery](docs/M3_ARCHITECTURE.md), [local-model evaluation](docs/M3_LOCAL_MODEL.md), [benchmarks](docs/M3_PERFORMANCE.md) and [acceptance record](docs/M3_ACCEPTANCE.md).
+
 ## Verification
 
 Run `python -m pytest -q`, `ruff check .`,
