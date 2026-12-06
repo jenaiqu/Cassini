@@ -98,11 +98,12 @@ def finish(service, job, project, attempt):
         payload = encoded(result)
         if len(payload.encode()) > 16384:
             raise OperationError("Result exceeds operation budget.")
-        if grant:
-            db.execute("UPDATE op_grant SET used=? WHERE id=?", (now, grant))
-        db.execute("UPDATE op_attempt SET finished=?,disposition='verified' WHERE id=? AND job=?",
+        if grant and db.execute("UPDATE op_grant SET used=? WHERE id=? AND used IS NULL", (now, grant)).rowcount != 1:
+            raise OperationError("Grant consumption failed.")
+        updated = db.execute("UPDATE op_attempt SET finished=?,disposition='verified' WHERE id=? AND job=?",
                    (now, attempt, job))
-        db.execute("UPDATE op_job SET result=? WHERE id=?", (payload, job))
+        if updated.rowcount != 1 or db.execute("UPDATE op_job SET result=? WHERE id=?", (payload, job)).rowcount != 1:
+            raise OperationError("Completion receipt failed.")
         transition(db, job, "completed")
 
 

@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
@@ -12,6 +13,9 @@ from cassini.runtime import Quasar
 def owner(tmp_path, monkeypatch):
     # This fixture replaces only foreground human input, exclusively in pytest.
     monkeypatch.setattr("cassini.operations.owner_consent", lambda action: True)
+    if os.name != "posix":
+        # Isolate the state-machine fixtures from the independently gated platform adapter.
+        monkeypatch.setattr("cassini.op_execution.private_store", lambda path: path.parent == tmp_path / "private")
     with Quasar(tmp_path / "private") as rt:
         yield rt
 
@@ -108,3 +112,38 @@ def test_owner_rejection_and_cancelled_grant(owner, monkeypatch):
     assert ops.approve(job, project="atlas")["state"] == "cancelled"
     with pytest.raises(OperationError):
         ops.run(job, project="atlas")
+
+
+def test_ignored_completion_audit_rolls_back_note_and_grant(owner):
+    ops = owner.operations
+    job = note(ops)
+    ops.approve(job, project="atlas")
+    with ops.store.transaction() as db:
+        db.execute("CREATE TRIGGER ignore_audit BEFORE INSERT ON op_audit WHEN NEW.kind='completed' "
+                   "BEGIN SELECT RAISE(IGNORE); END")
+    with pytest.raises(OperationError):
+        ops.run(job, project="atlas")
+    assert ops.inspect(job, project="atlas")["state"] == "failed"
+    grant = ops.authorization(job, project="atlas")["grant"]
+    assert grant["used"] is None and grant["revoked"]
+    with ops.store.transaction(False) as db:
+        assert db.execute("SELECT count(*) FROM op_note").fetchone()[0] == 0
+
+
+def test_cancel_before_finish_prevents_a_claimed_write(owner, monkeypatch):
+    from cassini.op_execution import finish
+
+    ops = owner.operations
+    job = note(ops)
+    ops.approve(job, project="atlas")
+
+    def cancel_then_finish(service, job_id, project, attempt):
+        with Quasar(service.store.path.parent) as other:
+            assert other.operations.stop(job_id, project=project)["state"] == "cancelled"
+        finish(service, job_id, project, attempt)
+
+    monkeypatch.setattr("cassini.operations.finish", cancel_then_finish)
+    with pytest.raises(OperationError):
+        ops.run(job, project="atlas")
+    assert ops.inspect(job, project="atlas")["state"] == "cancelled"
+    assert ops.records(job=job, project="atlas", view="attempts")[0]["disposition"] == "no_effect"

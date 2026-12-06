@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from cassini.brain_rules import clean_project
 from cassini.contracts import Decision, Mode
-from cassini.knowledge_types import KnowledgeError, digest, identifier, read_json, screened
+from cassini.knowledge_types import KnowledgeError, digest, encoded, identifier, read_json, screened
 from cassini.op_contracts import CATALOG, Action, OperationError, arguments, capability, decision
 from cassini.op_execution import (
     checked_grant, current_action, finish, owner_consent, reconcile, require_private,
@@ -23,14 +23,20 @@ class Operations:
         self.owner = f"uid-{os.geteuid()}" if os.name == "posix" else "local-profile"
 
     def scope(self, project) -> str:
+        self.runtime._ensure_open()
         screened(project, self.runtime._contains_key)
-        return clean_project(project) or ""
+        canonical = clean_project(project) or ""
+        screened(canonical, self.runtime._contains_key)
+        return canonical
 
     def row(self, db, job, project):
-        return scoped(db, identifier(job), self.owner, self.scope(project or None))
+        return scoped(db, identifier(job), self.owner, self.scope(None if project == "" else project))
 
-    def capabilities(self) -> list[dict]:
-        return [dict(**asdict(spec), available=spec.effect != "create" or private_store(self.store.path),
+    def capabilities(self, *, project=None) -> list[dict]:
+        self.scope(project)
+        installed = self.runtime._knowledge.installed()
+        available = {"compute": True, "read": installed, "create": private_store(self.store.path)}
+        return [dict(**asdict(spec), available=available[spec.effect],
                      approval=decision(spec, self.mode, self.mode).value, result_bytes=16384,
                      cancellation="before commit", idempotency="per request ID", audit="mandatory")
                 for spec in CATALOG]
@@ -99,6 +105,17 @@ class Operations:
                 receipt["action"] = current_action(self, row).envelope()
             return receipt
 
+    def authorization(self, job, *, project=None) -> dict:
+        with self.store.transaction(False) as db:
+            row = self.row(db, job, project)
+            grant = db.execute("SELECT id,digest,issued,expires,used,revoked FROM op_grant WHERE job=?",
+                               (job,)).fetchone()
+            result = dict(job=job, owner=row["owner"], mode=row["mode"], task_mode=row["task_mode"],
+                          requirement=decision(capability(row["cap"]), Mode(row["mode"]), Mode(row["task_mode"])).value,
+                          grant=dict(grant) if grant else None)
+            screened(result, self.runtime._contains_key)
+            return result
+
     def approve(self, job: str, *, project=None) -> dict:
         with self.store.transaction(False) as db:
             row = self.row(db, job, project)
@@ -124,6 +141,8 @@ class Operations:
     def submit(self, job, *, project=None) -> dict:
         with self.store.transaction() as db:
             row = self.row(db, job, project)
+            if row["state"] in ("running", "completed"):
+                return self._receipt(row)
             if row["state"] not in ("proposed", "queued"):
                 raise OperationError("Job cannot be submitted.")
             action = current_action(self, row)
@@ -147,10 +166,11 @@ class Operations:
             transition(db, job, "running")
         try:
             finish(self, job, project, attempt)
-        except (KnowledgeError, sqlite3.Error):
+        except (KnowledgeError, sqlite3.Error) as exc:
             with self.store.transaction() as db:
                 row = self.row(db, job, project)
                 if row["state"] == "running":
+                    audit(db, job, "storage_failure" if isinstance(exc, sqlite3.Error) else "validation_failure")
                     reconcile(db, row, "failed")
             raise OperationError("Attempt failed. Inspect its durable receipt.") from None
         return self.inspect(job, project=project)
@@ -165,22 +185,38 @@ class Operations:
                 transition(db, job, "cancelled")
             return self._receipt(self.row(db, job, project))
 
-    def records(self, *, project=None, job=None, view="jobs", limit=20) -> list[dict]:
+    def propose_learning(self, job, *, project=None) -> dict:
+        """Explicit private candidate about verified execution; omit all scratch contents."""
+        receipt = self.inspect(job, project=project)
+        if receipt["state"] != "completed":
+            raise OperationError("Learning requires a verified completed job.")
+        from cassini.acquisition import process
+        result = receipt["result"]
+        lesson = f"Operation {receipt['cap']} completed with verified disposition."
+        if receipt["cap"] == "math.multiply":
+            lesson += f" Product: {result['value']}."
+        body = {"version": 1, "candidates": [{"category": "observation", "text": lesson}]}
+        proposals = process(self.runtime.learning, encoded(body), project=project,
+                            reference=f"Local job {job}, action {receipt['digest']}", origin="document")
+        return dict(job=job, proposals=[p.id for p in proposals])
+
+    def records(self, *, project=None, job=None, view="jobs", limit=20, before=2**63-1) -> list[dict]:
         scope = self.scope(project)
-        if type(limit) is not int or not 1 <= limit <= 50:
+        if type(before) is not int or not 1 <= before < 2**63 or type(limit) is not int or not 1 <= limit <= 50:
             raise OperationError("Invalid page size.")
         with self.store.transaction(False) as db:
             if view in ("jobs", "recovery"):
                 state = " AND state IN ('running','recovery_required','interrupted')" if view == "recovery" else ""
-                rows = db.execute("SELECT * FROM op_job WHERE owner=? AND project=?" + state +
-                                  " ORDER BY rowid DESC LIMIT ?", (self.owner, scope, limit))
-                return [self._receipt(row) for row in rows]
+                rows = db.execute("SELECT rowid AS cursor,* FROM op_job WHERE owner=? AND project=? AND rowid<?" + state +
+                                  " ORDER BY rowid DESC LIMIT ?", (self.owner, scope, before, limit))
+                return [dict(self._receipt(row), cursor=row["cursor"]) for row in rows]
             self.row(db, job, project)
-            query = {"audit": "SELECT * FROM op_audit WHERE job=? ORDER BY seq DESC LIMIT ?",
+            query = {"audit": "SELECT * FROM op_audit WHERE job=? AND seq<? ORDER BY seq DESC LIMIT ?",
                      "attempts": "SELECT * FROM op_attempt WHERE job=? LIMIT ?"}
             if view not in query:
                 raise OperationError("Invalid record view.")
-            result = [dict(row) for row in db.execute(query[view], (job, limit))]
+            params = (job, before, limit) if view == "audit" else (job, limit)
+            result = [dict(row) for row in db.execute(query[view], params)]
             screened(result, self.runtime._contains_key)
             return result
 
@@ -191,7 +227,7 @@ class Operations:
                                      (self.owner, scope)))
             failed = db.execute("SELECT id FROM op_job WHERE owner=? AND project=? AND state='failed' "
                                 "ORDER BY rowid DESC LIMIT 5", (self.owner, scope))
-            catalog = self.capabilities()
+            catalog = self.capabilities(project=project)
             return dict(registered=len(catalog), available=sum(it["available"] for it in catalog), states=states,
                         pending=states.get("awaiting_approval", 0), recovery_required=states.get("recovery_required", 0),
                         recent_failures=[r[0] for r in failed])

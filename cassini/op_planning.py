@@ -16,7 +16,7 @@ FORMAT = ('Propose only data as JSON {"v":1,"objective":"...","steps":[{"id":"s1
 
 def _generate(ops, objective, scope, plan_id):
     rt = ops.runtime
-    catalog = [f"{c['id']}({', '.join(c['inputs'])})" for c in ops.capabilities() if c["available"]]
+    catalog = [f"{c['id']}({', '.join(c['inputs'])})" for c in ops.capabilities(project=scope or None) if c["available"]]
     messages = [ChatMessage("system", FORMAT + "\n" + "\n".join(catalog))]
     if rt._knowledge.installed():
         block = references(rt.knowledge, objective, scope or None, 1000).text
@@ -66,13 +66,15 @@ def draft(ops, request: str, source: str, *, project=None, model=False) -> dict:
     return describe(ops, key, project=project)
 
 
-def describe(ops, plan_id, *, project=None) -> dict:
+def describe(ops, plan_id, *, project=None, by_request=False) -> dict:
     scope = ops.scope(project)
     with ops.store.transaction(False) as db:
-        row = db.execute("SELECT state,body FROM op_plan WHERE id=? AND project=? AND owner=?",
+        column = "request" if by_request else "id"
+        row = db.execute(f"SELECT id,state,body FROM op_plan WHERE {column}=? AND project=? AND owner=?",
                          (identifier(plan_id), scope, ops.owner)).fetchone()
         if not row:
             raise OperationError("Plan unavailable in this scope.")
+        plan_id = row["id"]
         body = read_json(row["body"]) if row["body"] else None
         if body:
             validate_plan(row["body"], ops.runtime._contains_key)

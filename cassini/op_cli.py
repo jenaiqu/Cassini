@@ -2,10 +2,15 @@
 import argparse
 import json
 
-from cassini.knowledge_cli import _Parser, _stdin
+from cassini.knowledge_cli import _stdin
 from cassini.knowledge_types import read_json
 from cassini.op_contracts import OperationError
 from cassini.op_planning import describe, draft, stage
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(2, "Invalid operation arguments. Use --help for usage.\n")
 
 
 def parse(argv: list[str], namespace: argparse.Namespace) -> argparse.Namespace:
@@ -13,11 +18,16 @@ def parse(argv: list[str], namespace: argparse.Namespace) -> argparse.Namespace:
     parser.add_argument("--project")
     subs = parser.add_subparsers(dest="action", required=True)
     for name in ("capabilities", "diagnostics", "jobs", "recovery"):
-        subs.add_parser(name)
+        action = subs.add_parser(name)
+        if name in ("jobs", "recovery"):
+            action.add_argument("--before", type=int, default=2**63-1)
     subs.add_parser("describe").add_argument("cap")
     for name in ("status", "preview", "approve", "reject", "submit", "run", "audit", "attempts",
-                 "cancel", "reconcile", "show-plan"):
-        subs.add_parser(name).add_argument("id")
+                 "cancel", "reconcile", "show-plan", "plan-receipt", "learn-result", "authorization"):
+        action = subs.add_parser(name)
+        action.add_argument("id")
+        if name == "audit":
+            action.add_argument("--before", type=int, default=2**63-1)
     p = subs.add_parser("propose", help="Read capability arguments as JSON from stdin")
     p.add_argument("cap")
     p.add_argument("--request-id", required=True)
@@ -34,27 +44,29 @@ def command(ops, a: argparse.Namespace) -> int:
     scope = dict(project=a.project)
     match a.action:
         case "capabilities":
-            result = ops.capabilities()
+            result = ops.capabilities(**scope)
         case "describe":
-            result = next((c for c in ops.capabilities() if c["id"] == a.cap), None)
+            result = next((c for c in ops.capabilities(**scope) if c["id"] == a.cap), None)
             if result is None:
                 raise OperationError("Unknown capability.")
         case "diagnostics":
             result = ops.diagnostics(**scope)
         case "propose":
             result = ops.propose(a.request_id, a.cap, read_json(_stdin(16384), 16384), **scope)
-        case "approve" | "run" | "submit":
+        case "approve" | "run" | "submit" | "authorization":
             result = getattr(ops, a.action)(a.id, **scope)
         case "cancel" | "reject" | "reconcile":
             result = ops.stop(a.id, **scope, recovery=a.action == "reconcile")
         case "preview" | "status":
             result = ops.inspect(a.id, **scope, preview=a.action == "preview")
         case "audit" | "attempts" | "jobs" | "recovery":
-            result = ops.records(view=a.action, job=getattr(a, "id", None), **scope)
+            result = ops.records(view=a.action, job=getattr(a, "id", None), before=getattr(a,"before",2**63-1), **scope)
         case "plan" | "plan-model":
             result = draft(ops, a.request_id, _stdin(16384), **scope, model=a.action == "plan-model")
-        case "show-plan":
-            result = describe(ops, a.id, **scope)
+        case "learn-result":
+            result = ops.propose_learning(a.id, **scope)
+        case "show-plan" | "plan-receipt":
+            result = describe(ops, a.id, **scope, by_request=a.action == "plan-receipt")
         case "stage":
             result = stage(ops, a.id, a.step, **scope)
         case _:

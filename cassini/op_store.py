@@ -68,12 +68,18 @@ class JobStore:
                                    "BEGIN SELECT RAISE(ABORT,'immutable record'); END")
                 db.execute("INSERT INTO op_meta VALUES(1,?)", (uuid4().hex,))
             rows = db.execute("SELECT version,node FROM op_meta").fetchall()
-            if len(rows) != 1 or rows[0]["version"] not in (1, 2):
+            if len(rows) != 1 or rows[0]["version"] not in (1, 2, 3):
                 raise OperationError("Unsupported operational schema.")
             if rows[0]["version"] == 1:
                 db.execute("""CREATE TABLE op_link(plan TEXT NOT NULL REFERENCES op_plan(id),step TEXT NOT NULL,
                            job TEXT UNIQUE NOT NULL REFERENCES op_job(id),PRIMARY KEY(plan,step))""")
                 db.execute("UPDATE op_meta SET version=2")
+            if rows[0]["version"] < 3:
+                db.execute("CREATE INDEX op_recent ON op_job(owner,project)")
+                db.execute("CREATE INDEX op_recovery ON op_job(owner,project) WHERE "
+                           "state IN ('running','recovery_required','interrupted')")
+                db.execute("CREATE INDEX op_failures ON op_job(owner,project) WHERE state='failed'")
+                db.execute("UPDATE op_meta SET version=3")
             self.node = rows[0]["node"]
 
     @contextmanager
@@ -87,7 +93,9 @@ class JobStore:
 
 
 def audit(db, job: str, kind: str) -> None:
-    db.execute("INSERT INTO op_audit(job,kind,at) VALUES(?,?,?)", (job, kind, int(time.time())))
+    changed = db.execute("INSERT INTO op_audit(job,kind,at) VALUES(?,?,?)", (job, kind, int(time.time())))
+    if changed.rowcount != 1:
+        raise OperationError("Mandatory audit write failed.")
 
 
 def scoped(db, job: str, owner: str, project: str):
@@ -98,5 +106,6 @@ def scoped(db, job: str, owner: str, project: str):
 
 
 def transition(db, job: str, state: str) -> None:
-    db.execute("UPDATE op_job SET state=? WHERE id=?", (state, job))
+    if db.execute("UPDATE op_job SET state=? WHERE id=?", (state, job)).rowcount != 1:
+        raise OperationError("Job transition failed.")
     audit(db, job, state)
