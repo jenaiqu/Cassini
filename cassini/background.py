@@ -6,8 +6,12 @@ from pathlib import Path
 from threading import Event
 from uuid import uuid4
 
+from cassini.background_maintenance import maintain
+from cassini.background_research import progress
+from cassini.background_resources import memory_ready, reserve
 from cassini.background_store import audit, control, install, schedule
 from cassini.knowledge_types import KnowledgeError, screened
+from cassini.mission_followup import repair_in_transaction
 from cassini.mission_store import mission, store_identity, valid_grant
 from cassini.mission_work import _job, _next_job, _objective, _version
 from cassini.missions import Missions
@@ -67,17 +71,20 @@ class Background:
             obj = _objective(db, child, key)
             if not obj["parent"] or obj["cancelled"] is not None:
                 raise OperationError("A live child objective is required.")
-            existing = db.execute("SELECT id,grant_id FROM bg_schedule WHERE mission=? AND objective=?",
-                                  (key,child)).fetchone()
-            if existing:
-                if existing["grant_id"] != grant:
-                    raise OperationError("Existing schedule has different authority.")
-                return existing["id"]
-            now, id_ = int(time.time()), uuid4().hex
-            db.execute("INSERT INTO bg_schedule VALUES(?,?,?,?,?,?,'ready',?,?,1,NULL,NULL)",
-                       (id_, self.ops.owner, project, key, child, grant, now, now+duration))
-            audit(db, self.ops.owner, id_, "scheduled")
-            return id_
+            return self._enqueue(db, project, key, grant, child, int(time.time())+duration)
+
+    def _enqueue(self, db, project, key, grant, child, expires):
+        existing = db.execute("SELECT id,grant_id FROM bg_schedule WHERE mission=? AND objective=?",
+                              (key,child)).fetchone()
+        if existing:
+            if existing["grant_id"] != grant:
+                raise OperationError("Existing schedule has different authority.")
+            return existing["id"]
+        now, id_ = int(time.time()), uuid4().hex
+        db.execute("INSERT INTO bg_schedule VALUES(?,?,?,?,?,?,'ready',?,?,1,NULL,NULL)",
+                   (id_, self.ops.owner, project, key, child, grant, now, expires))
+        audit(db, self.ops.owner, id_, "scheduled")
+        return id_
 
     def inspect(self, project: str, key: str) -> dict:
         with self.ops.store.transaction(False) as db:
@@ -86,14 +93,17 @@ class Background:
     def cancel(self, project: str, key: str) -> dict:
         with self.ops.store.transaction() as db:
             row = schedule(db,self.ops.owner,self.missions.scope(project),key)
-            if row["state"] in ("ready", "claimed", "blocked"):
-                state = self._outcome(db,row,"cancelled")
-                if state == "cancelled" and row["job"]:
-                    prior = db.execute("SELECT state FROM op_job WHERE id=?", (row["job"],)).fetchone()
-                    if prior and prior["state"] == "queued":
-                        transition(db,row["job"],"cancelled")
-                self._record(db,row,state,"owner_cancel")
+            self._cancel(db,row)
         return self.inspect(project,key)
+
+    def _cancel(self, db, row):
+        if row["state"] in ("ready", "claimed", "blocked"):
+            state = self._outcome(db,row,"cancelled")
+            if state == "cancelled" and row["job"]:
+                prior = db.execute("SELECT state FROM op_job WHERE id=?", (row["job"],)).fetchone()
+                if prior and prior["state"] == "queued":
+                    transition(db,row["job"],"cancelled")
+            self._record(db,row,state,"owner_cancel")
 
     def retry(self, project: str, key: str) -> dict:
         project = self.missions.scope(project)
@@ -158,6 +168,10 @@ class Background:
         prior = _job(db,child["id"],_version(db,child["id"])["version"])
         if prior and prior["id"] != screen["job"]:
             raise OperationError("The objective already has foreground work.")
+        if prior and prior["state"] == "queued":
+            change = repair_in_transaction(db,self.missions,row,child["id"])
+            if change["state"] not in ("unchanged","revised"):
+                raise OperationError("Queued work requires reconciliation.")
         job = _next_job(db,self.missions,row,child,screen["grant_id"])
         changed = db.execute("""INSERT INTO bg_binding VALUES(?,?,?,?) ON CONFLICT(job) DO UPDATE
                       SET worker=excluded.worker,epoch=excluded.epoch WHERE bg_binding.schedule=excluded.schedule""",
@@ -173,15 +187,17 @@ class Background:
         with self.ops.store.transaction() as db:
             store_identity(db)
             self._renew(db,fence,now)
+            if not resource_ready(self.ops.store.path):
+                return None
+            progress(db,self,now)
             row = db.execute("""SELECT * FROM bg_schedule WHERE owner=? AND state IN ('ready','claimed')
                                 AND due<=? ORDER BY due,id LIMIT 1""", (self.ops.owner,now)).fetchone()
             if not row:
+                maintain(db,self,now)
                 return None
             observed = self._outcome(db,row,None)
             if observed or now >= row["expires"]:
                 self._record(db,row,observed or "expired","observed_state")
-                return None
-            if not resource_ready(self.ops.store.path):
                 return None
             db.execute("SAVEPOINT background_admission")
             try:
@@ -199,7 +215,8 @@ class Background:
         if not self.ops.runtime._lock.acquire(blocking=False):
             return None
         try:
-            return self._tick(fence)
+            with reserve(self.ops.store.path.parent, background=True) as acquired:
+                return self._tick(fence) if acquired else None
         finally:
             self.ops.runtime._lock.release()
 
@@ -242,6 +259,6 @@ class Background:
 def resource_ready(path: Path) -> bool:
     """Reserve enough disk for the bounded database slice. No model runs here."""
     try:
-        return shutil.disk_usage(path.parent).free >= MIN_DISK_BYTES
+        return memory_ready() and shutil.disk_usage(path.parent).free >= MIN_DISK_BYTES
     except OSError:
         return False

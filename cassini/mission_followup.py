@@ -107,38 +107,43 @@ def repair(service, project: str, key: str, grant: str, objective: str) -> dict:
     with service.ops.store.transaction() as db:
         row = mission(db, service.ops, key, project)
         valid_grant(db, row, grant)
-        child = _objective(db, objective, key)
-        if not child["parent"] or child["cancelled"] is not None:
-            raise OperationError("An active child objective is required.")
-        extension(db)
-        current = _version(db, objective)
-        entry = read_json(current["item"])
-        if entry not in read_json(row["scope"]):
-            raise OperationError("Revision would exceed approved scope.")
-        deps = {key: bool(_finished(db, key)) for key in _dependencies(db, objective)}
-        basis = dict(observation(service.ops, project, entry), dependencies=deps)
-        old = db.execute("SELECT snapshot FROM m5_basis WHERE objective=? AND version=?",
-                         (objective, current["version"])).fetchone()
-        if old:
-            original = read_json(old["snapshot"])
-            if "research" in original and original.get("revision") == basis.get("revision"):
-                basis["research"] = original["research"]
-        version = current["version"]
-        job = _disposition(db, objective, version)
-        if job and (job["state"] in ("running", "recovery_required") or job["disposition"] == "unknown"):
-            return dict(state="reconciliation_required", version=version)
-        blocked = not all(deps.values())
-        reason = _repair_reason(db, objective, version, job, basis, blocked)
-        if not reason:
-            if not job:
-                db.execute("INSERT OR IGNORE INTO m5_basis VALUES(?,?,?)", (objective, version, encoded(basis)))
-            return dict(state="blocked" if blocked else "unchanged", version=version)
-        if job and job["state"] == "queued":
-            transition(db, job["id"], "cancelled")
-        db.execute("INSERT INTO m5_revision VALUES(?,?,?,?)", (objective, version+1, current["item"], reason))
-        db.execute("INSERT INTO m5_basis VALUES(?,?,?)", (objective, version+1, encoded(basis)))
-        record(db, key, "plan_repaired", objective)
-        return dict(state="revised", version=version+1, reason=reason)
+        return repair_in_transaction(db,service,row,objective)
+
+
+def repair_in_transaction(db, service, row, objective: str) -> dict:
+    key, project = row["id"], row["project"]
+    child = _objective(db, objective, key)
+    if not child["parent"] or child["cancelled"] is not None:
+        raise OperationError("An active child objective is required.")
+    extension(db)
+    current = _version(db, objective)
+    entry = read_json(current["item"])
+    if entry not in read_json(row["scope"]):
+        raise OperationError("Revision would exceed approved scope.")
+    deps = {key: bool(_finished(db, key)) for key in _dependencies(db, objective)}
+    basis = dict(observation(service.ops, project, entry), dependencies=deps)
+    old = db.execute("SELECT snapshot FROM m5_basis WHERE objective=? AND version=?",
+                     (objective, current["version"])).fetchone()
+    if old:
+        original = read_json(old["snapshot"])
+        if "research" in original and original.get("revision") == basis.get("revision"):
+            basis["research"] = original["research"]
+    version = current["version"]
+    job = _disposition(db, objective, version)
+    if job and (job["state"] in ("running", "recovery_required") or job["disposition"] == "unknown"):
+        return dict(state="reconciliation_required", version=version)
+    blocked = not all(deps.values())
+    reason = _repair_reason(db, objective, version, job, basis, blocked)
+    if not reason:
+        if not job:
+            db.execute("INSERT OR IGNORE INTO m5_basis VALUES(?,?,?)", (objective, version, encoded(basis)))
+        return dict(state="blocked" if blocked else "unchanged", version=version)
+    if job and job["state"] == "queued":
+        transition(db, job["id"], "cancelled")
+    db.execute("INSERT INTO m5_revision VALUES(?,?,?,?)", (objective, version+1, current["item"], reason))
+    db.execute("INSERT INTO m5_basis VALUES(?,?,?)", (objective, version+1, encoded(basis)))
+    record(db, key, "plan_repaired", objective)
+    return dict(state="revised", version=version+1, reason=reason)
 
 
 

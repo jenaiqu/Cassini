@@ -3,10 +3,13 @@ import argparse
 import json
 
 from cassini.background import Background
+from cassini import background_research
+from cassini.background_maintenance import configure as maintenance_control
 from cassini.background_maintenance import findings, scan
 from cassini.experiment import cancel, evaluate, inspect, register
 from cassini.knowledge_cli import _stdin
 from cassini.knowledge_types import read_json
+from cassini.native_startup import native
 from cassini.op_contracts import OperationError
 
 
@@ -38,7 +41,25 @@ def parse(argv, namespace):
             p.add_argument("--duration",type=int,default=300)
         if name in ("evaluate","experiment-status","cancel-experiment"):
             p.add_argument("experiment")
+    for name in ("startup-status","install-startup","remove-startup"):
+        sub.add_parser(name)
+    for name in ("maintenance-enable","maintenance-cancel"):
+        p = sub.add_parser(name)
+        for field in ("project","key","grant"):
+            p.add_argument(field)
+    _research_parsers(sub)
     return parser.parse_args(argv,namespace=namespace)
+
+
+def _research_parsers(sub):
+    action = sub.add_parser("research")
+    for name in ("project","mission","grant","objective"):
+        action.add_argument(name)
+    action.add_argument("--duration",type=int,default=300)
+    for name in ("research-status","research-cancel"):
+        status = sub.add_parser(name)
+        status.add_argument("project")
+        status.add_argument("key")
 
 
 def command(ops, args) -> int:
@@ -70,6 +91,21 @@ def command(ops, args) -> int:
         fn = {"evaluate":evaluate,"experiment-status":inspect,"cancel-experiment":cancel}[action]
         result = fn(service,args.project,args.key,args.experiment)
     else:
-        raise OperationError("Unknown background command.")
+        result = _extension(service,args)
     print(json.dumps(result,ensure_ascii=True))
     return 0
+
+
+
+def _extension(service,args):
+    if args.action in ("startup-status","install-startup","remove-startup"):
+        return native(service,args.config,args.action)
+    if args.action in ("maintenance-enable","maintenance-cancel"):
+        return maintenance_control(service,args.project,args.key,args.grant,enabled=args.action=="maintenance-enable")
+    if args.action == "research":
+        return background_research.start(service,args.project,args.mission,args.grant,args.objective,args.duration)
+    if args.action == "research-status":
+        return background_research.inspect(service,args.project,args.key)
+    if args.action == "research-cancel":
+        return background_research.cancel(service,args.project,args.key)
+    raise OperationError("Unknown background command.")

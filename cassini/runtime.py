@@ -7,6 +7,7 @@ from pathlib import Path
 from threading import RLock
 from typing import TYPE_CHECKING, Self
 
+from cassini.background_resources import reserve
 from cassini.brain import SqliteBrain
 from cassini.brain_rules import clean_project, refuse_secrets
 from cassini.config import Config, MissingKeyError, ProviderConfig
@@ -142,7 +143,7 @@ class Quasar:
 
     def extract(self, text: str, *, project: str | None = None, request_id: str,
                 reference: str = "operator-selected document") -> ExtractionResult:
-        with self._lock:
+        with self._lock, reserve(self._op_path.parent, background=False):
             self._ensure_open()
             if not self._config.roles.get("extract"):
                 raise KnowledgeError("A free extraction role is required.")
@@ -251,7 +252,7 @@ class Quasar:
         return text
 
     def submit(self, interaction: Interaction) -> Outcome:
-        with self._lock:
+        with self._lock, reserve(self._op_path.parent, background=False):
             self._ensure_open()
             self._validate(interaction)
             try:
