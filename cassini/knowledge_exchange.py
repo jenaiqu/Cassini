@@ -1,7 +1,7 @@
 """Versioned projections of explicitly selected shareable records."""
 from dataclasses import asdict
 
-from cassini.knowledge_graph import EDGE_SELECT, RELATIONS, SYMMETRIC
+from cassini.knowledge_graph import EDGE_SELECT, RELATIONS, SYMMETRIC, check_relation
 from cassini.knowledge_query import KnowledgeWeb
 from cassini.knowledge_types import (
     KINDS, LIFECYCLE, STATUS, Edge, KnowledgeError, encoded, fields, identifier, integer,
@@ -52,10 +52,41 @@ def _edge(value: dict, items: dict) -> None:
         raise KnowledgeError("Missing or inconsistent exchange relationship.")
     if relation in SYMMETRIC and a > b:
         raise KnowledgeError("Invalid symmetric edge ordering.")
-    if (relation == "supports" and items[a]["kind"] != "evidence" or
-            relation == "validated_by" and items[b]["kind"] != "evidence" or
+    check_relation(relation, items[a]["kind"], items[b]["kind"])
+    if (relation not in SYMMETRIC and value["state"] == "candidate" or
             relation != "contradicts" and value["state"] == "resolved"):
         raise KnowledgeError("Invalid exchange relationship semantics.")
+
+
+def _acyclic(pairs: list[tuple[str, str]]) -> None:
+    # A projection contains at most 32 nodes and 64 relationships.
+    while pairs:
+        targets = {target for _, target in pairs}
+        rest = [(a, b) for a, b in pairs if a in targets]
+        if len(rest) == len(pairs):
+            raise KnowledgeError("Cyclic exchange references.")
+        pairs = rest
+
+
+def _references(records: list, by_id: dict, edges: list) -> None:
+    sources = []
+    for record in records:
+        if (source := record["source"]) is not None:
+            target = by_id.get(source["id"])
+            if not target or target["kind"] != "source" or target["revision"] != source["revision"]:
+                raise KnowledgeError("Missing source snapshot in exchange.")
+            sources.append((record["id"], source["id"]))
+    _acyclic(sources)
+    ids, links = set(), set()
+    for edge in edges:
+        _edge(edge, by_id)
+        key = (edge["source"], edge["relation"], edge["target"])
+        if edge["id"] in ids or key in links:
+            raise KnowledgeError("Duplicate edge in exchange.")
+        ids.add(edge["id"])
+        links.add(key)
+    for relation in ("depends_on", "supersedes"):
+        _acyclic([(a, b) for a, r, b in links if r == relation])
 
 
 def validate_exchange(web: KnowledgeWeb, raw: str) -> dict:
@@ -75,17 +106,7 @@ def validate_exchange(web: KnowledgeWeb, raw: str) -> dict:
         if record["id"] in by_id:
             raise KnowledgeError("Duplicate exchange identity.")
         by_id[record["id"]] = record
-    for record in records:
-        if (source := record["source"]) is not None:
-            target = by_id.get(source["id"])
-            if not target or target["kind"] != "source" or target["revision"] != source["revision"]:
-                raise KnowledgeError("Missing source snapshot in exchange.")
-    seen = set()
-    for edge in edges:
-        _edge(edge, by_id)
-        if edge["id"] in seen:
-            raise KnowledgeError("Duplicate edge in exchange.")
-        seen.add(edge["id"])
+    _references(records, by_id, edges)
     return doc
 
 

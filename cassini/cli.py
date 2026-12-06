@@ -8,7 +8,6 @@ from pathlib import Path
 from cassini import __version__
 from cassini.brain_contracts import BrainError
 from cassini.config import Config, ConfigError, load_config
-from cassini.knowledge_cli import knowledge_command, knowledge_options
 from cassini.knowledge_types import KnowledgeError
 from cassini.runtime import Quasar
 from cassini.runtime_contracts import Interaction, Outcome, RuntimeError
@@ -65,7 +64,7 @@ def _parser() -> argparse.ArgumentParser:
     resume.add_argument("conversation")
     _generation(resume)
     _memory_options(commands.add_parser("memory", help="Manage persistent memory"))
-    knowledge_options(commands.add_parser("knowledge", help="Inspect and maintain structured knowledge"))
+    commands.add_parser("knowledge", add_help=False, help="Inspect and maintain structured knowledge")
     models = commands.add_parser("models", help="Inspect configured model targets")
     models.add_subparsers(dest="action", required=True).add_parser("list")
     commands.add_parser("status", help="Show local runtime status")
@@ -171,6 +170,7 @@ def _models(config: Config | None) -> int:
 
 def _dispatch(runtime: Quasar, args: argparse.Namespace) -> int:
     if args.command == "knowledge":
+        from cassini.knowledge_cli import knowledge_command
         return knowledge_command(runtime, args)
     if args.command == "ask":
         result = runtime.submit(_interaction(args, args.text))
@@ -193,7 +193,13 @@ def _dispatch(runtime: Quasar, args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args, extra = parser.parse_known_args(argv)
+    if args.command == "knowledge":
+        from cassini.knowledge_cli import parse_knowledge
+        args = parse_knowledge(extra, args)
+    elif extra:
+        parser.error("unexpected command arguments")
     if args.command == "version":
         print(f"Quasar {__version__}")
         return 0

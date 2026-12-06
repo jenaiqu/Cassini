@@ -45,12 +45,14 @@ def _record_options(sub) -> None:
     for parser in (make, edit):
         parser.add_argument("--data", help="Structured JSON fields, or - for stdin")
         parser.add_argument("--source")
-    for name in ("get", "provenance", "history", "validations", "proposal"):
+    for name in ("get", "provenance", "history", "validations", "edge-history", "proposal", "similar", "job"):
         action = sub.add_parser(name)
         action.add_argument("id")
         if name == "history":
             action.add_argument("--before", type=int)
-        if name in ("history", "validations"):
+        if name == "edge-history":
+            action.add_argument("--rev", type=int, required=True)
+        if name in ("history", "validations", "edge-history", "similar"):
             action.add_argument("--limit", type=int, default=20)
     search = sub.add_parser("search")
     search.add_argument("text", nargs="?", default="")
@@ -129,7 +131,13 @@ def _learning_options(sub) -> None:
     merge.add_argument("--reason", default="")
 
 
-def knowledge_options(parser: argparse.ArgumentParser) -> None:
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        self.exit(2, "Invalid knowledge command arguments. Use --help for usage.\n")
+
+
+def parse_knowledge(argv: list[str], namespace: argparse.Namespace) -> argparse.Namespace:
+    parser = _Parser(prog="quasar knowledge", description="Manage structured local knowledge")
     parser.add_argument("--project", help="Exact project scope (omit for the global namespace)")
     sub = parser.add_subparsers(dest="action", required=True)
     _record_options(sub)
@@ -138,9 +146,10 @@ def knowledge_options(parser: argparse.ArgumentParser) -> None:
     sub.add_parser("diagnostics")
     sub.add_parser("export").add_argument("ids", nargs="+")
     sub.add_parser("check-exchange", help="Validate exchange JSON from stdin")
+    return parser.parse_args(argv, namespace=namespace)
 
 
-def _graph_command(web, a, scope):
+def _record_command(web, a, scope):
     match a.action:
         case "create":
             return web.store.create(a.kind, a.text, **scope, visibility=a.visibility,
@@ -150,8 +159,14 @@ def _graph_command(web, a, scope):
                                     source_id=a.source, lifecycle=a.lifecycle, data=_data(a.data))
         case "get":
             return web.store.get(a.id, **scope)
+        case "similar":
+            return web.similar(a.id, **scope, limit=a.limit)
         case "search":
             return web.search(KnowledgeQuery(a.text, a.project, a.kind, a.status, a.lifecycle, a.limit))
+
+
+def _graph_command(web, a, scope):
+    match a.action:
         case "link":
             return web.link(a.source, a.relation, a.target, **scope, reason=a.reason, candidate=a.candidate)
         case "walk":
@@ -164,6 +179,8 @@ def _graph_command(web, a, scope):
             return web.provenance(a.id, **scope)
         case "validations":
             return web.validations(a.id, **scope, limit=a.limit)
+        case "edge-history":
+            return web.relationship_history(a.id, a.rev, **scope, limit=a.limit)
         case "validate":
             return web.validate(a.id, a.status, **scope, evidence_id=a.evidence,
                                 expected_revision=a.rev, reason=a.reason)
@@ -183,6 +200,8 @@ def _graph_command(web, a, scope):
 
 def _learning_command(runtime, a, scope):
     match a.action:
+        case "job":
+            return runtime.extraction_status(a.id, **scope)
         case "extract":
             return runtime.extract(_stdin(4096), **scope, request_id=a.request_id, reference=a.reference)
         case "learn-turn":
@@ -214,7 +233,9 @@ def _learning_command(runtime, a, scope):
 
 def knowledge_command(runtime, args: argparse.Namespace) -> int:
     scope = {"project": args.project}
-    result = _graph_command(runtime.knowledge, args, scope)
+    result = _record_command(runtime.knowledge, args, scope)
+    if result is None:
+        result = _graph_command(runtime.knowledge, args, scope)
     if result is None:
         result = _learning_command(runtime, args, scope)
     print(json.dumps(result, default=asdict, ensure_ascii=True))

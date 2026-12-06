@@ -1,5 +1,7 @@
 """Revision-specific edges, bounded traversal and operator validation."""
+import sqlite3
 from collections import deque
+from contextlib import contextmanager
 from uuid import uuid4
 
 from cassini.knowledge_store import KnowledgeStore
@@ -9,9 +11,43 @@ RELATIONS = ("supports", "contradicts", "derived_from", "depends_on", "applies_t
              "supersedes", "validated_by", "related_to")
 SYMMETRIC = ("contradicts", "related_to")
 ASSERTIONS = ("claim", "decision", "hypothesis", "procedure")
+WALK_VM_STEPS = 500000
 EDGE_SELECT = """SELECT g.id,g.source,g.relation,g.target,g.sr,g.tr,
     CASE WHEN x.edge IS NULL THEN g.state ELSE 'resolved' END,COALESCE(x.reason,g.reason)
     FROM kw_edge g LEFT JOIN kw_resolution x ON x.edge=g.id"""
+
+
+def check_relation(relation: str, source_kind: str, target_kind: str) -> None:
+    if relation == "supports" and (source_kind != "evidence" or target_kind not in ASSERTIONS):
+        raise KnowledgeError("Evidence must support an assertion.")
+    if relation == "validated_by" and (source_kind not in ASSERTIONS or target_kind != "evidence"):
+        raise KnowledgeError("An assertion must be validated by evidence.")
+    if relation == "contradicts" and (source_kind not in ASSERTIONS or target_kind not in ASSERTIONS):
+        raise KnowledgeError("Contradiction requires two assertions.")
+    if relation == "supersedes" and source_kind != target_kind:
+        raise KnowledgeError("Supersession requires the same kind.")
+
+
+@contextmanager
+def _walk_budget(db):
+    # The brain lock owns the connection for the whole walk. Count VM work across its queries.
+    quantum = min(WALK_VM_STEPS, 1000)
+    remaining = WALK_VM_STEPS
+
+    def exhausted():
+        nonlocal remaining
+        remaining -= quantum
+        return remaining <= 0
+
+    db.set_progress_handler(exhausted, quantum)
+    try:
+        yield
+    except sqlite3.OperationalError as exc:
+        if exc.sqlite_errorcode == sqlite3.SQLITE_INTERRUPT and remaining <= 0:
+            raise KnowledgeError("Graph work limit reached. Narrow the relation or depth.") from None
+        raise
+    finally:
+        db.set_progress_handler(None, 0)
 
 
 class KnowledgeGraph:
@@ -46,40 +82,42 @@ class KnowledgeGraph:
                 raise KnowledgeError("Two distinct active records are required.")
             if relation == "validated_by":
                 raise KnowledgeError("Use an evidence validation operation.")
-            if relation == "supports" and (a.kind != "evidence" or b.kind not in ASSERTIONS):
-                raise KnowledgeError("Evidence must support an assertion.")
-            if relation == "contradicts" and (a.kind not in ASSERTIONS or b.kind not in ASSERTIONS):
-                raise KnowledgeError("Contradiction requires two assertions.")
-            if relation == "supersedes" and a.kind != b.kind:
-                raise KnowledgeError("Supersession requires the same kind.")
+            check_relation(relation, a.kind, b.kind)
             if relation in ("depends_on", "supersedes"):
                 self._check_acyclic(db, a, relation, b)
             return self._insert(db, a, relation, b, "candidate" if candidate else "declared", reason)
 
     @staticmethod
     def _check_acyclic(db, a: Entity, relation: str, b: Entity) -> None:
-        # UNION deduplicates vertices. Reject inconclusive searches conservatively.
-        rows = db.execute("""WITH RECURSIVE reachable(id) AS (VALUES(?) UNION
-            SELECT g.target FROM reachable r JOIN kw_edge g ON g.source=r.id
-            JOIN kw_entity s ON s.id=g.source AND s.revision=g.sr
-            JOIN kw_entity t ON t.id=g.target AND t.revision=g.tr
-            WHERE g.relation=? LIMIT 257) SELECT id FROM reachable""", (b.id, relation))
-        found = [id for id, in rows]
-        if a.id in found or len(found) > 256:
-            raise KnowledgeError("Cyclic or excessively deep dependency.")
+        # Count examined edges, including stale and duplicate targets, against one work limit.
+        queue, seen, remaining = deque([(b.id, b.revision)]), {b.id}, 256
+        while queue:
+            id, rev = queue.popleft()
+            rows = db.execute("""SELECT g.target,g.tr,t.revision FROM kw_edge g JOIN kw_entity t
+                ON t.id=g.target WHERE g.source=? AND g.sr=? AND g.relation=? LIMIT ?""",
+                              (id, rev, relation, remaining + 1))
+            for target, linked, current in rows:
+                remaining -= 1
+                if remaining < 0 or (linked == current and target == a.id):
+                    raise KnowledgeError("Cyclic or excessively deep dependency.")
+                if linked == current and target not in seen:
+                    queue.append((target, current))
+                    seen.add(target)
 
     def _adjacent(self, db, id: str, relation: str | None, direction: str,
                   limit: int, public: bool) -> list[Edge]:
-        sides = ("source", "target") if direction == "both" else (
-            ("source",) if direction == "out" else ("target",))
         rows = {}
-        for side in sides:
+        for side, orientation in (("source", "out"), ("target", "in")):
             condition = " AND g.relation=?" if relation else ""
+            if direction not in ("both", orientation):
+                if relation is not None:
+                    continue
+                condition = " AND g.relation IN ('contradicts','related_to')"
             visible = " AND a.visibility!='private' AND b.visibility!='private'" if public else ""
             sql = EDGE_SELECT + f"""
                 JOIN kw_entity a ON a.id=g.source AND a.revision=g.sr
                 JOIN kw_entity b ON b.id=g.target AND b.revision=g.tr
-                WHERE g.{side}=? {condition} {visible} ORDER BY g.relation,g.id LIMIT ?"""
+                WHERE g.{side}=? AND a.project=b.project {condition} {visible} ORDER BY g.relation,g.id LIMIT ?"""
             args = (id, relation, limit) if relation else (id, limit)
             for row in db.execute(sql, args):
                 self.store.screen(list(row))
@@ -95,7 +133,7 @@ class KnowledgeGraph:
             one_of(relation, RELATIONS)
             if relation in SYMMETRIC:
                 direction = "both"
-        with self.store.transaction(write=False) as db:
+        with self.store.transaction(write=False) as db, _walk_budget(db):
             start = self.store.get(id, project=project)
             if for_context and start.visibility == "private":
                 raise KnowledgeError("Record unavailable for context.")
@@ -176,5 +214,20 @@ class KnowledgeGraph:
                 WHERE entity=? ORDER BY id DESC LIMIT ?""", (id, integer(limit, 50)))
             results = [dict(revision=r, status=s, evidence=e, evidence_revision=v, reason=m, at=t)
                        for r, s, e, v, m, t in rows]
+            self.store.screen(results)
+            return results
+
+    def relationship_history(self, id: str, revision: int, *, project: str | None = None,
+                             limit: int = 20) -> list[dict]:
+        with self.store.transaction(write=False) as db:
+            item = self.store.get(id, project=project)
+            integer(revision, item.revision)
+            rows = db.execute("""SELECT g.id,g.source,g.relation,g.target,g.sr,g.tr,g.state,g.reason,
+                x.reason,x.at FROM kw_edge g LEFT JOIN kw_resolution x ON x.edge=g.id
+                WHERE g.project=? AND ((g.source=? AND g.sr=?) OR (g.target=? AND g.tr=?))
+                ORDER BY g.id LIMIT ?""", (self.store.scope(project), id, revision, id, revision, integer(limit, 50)))
+            results = [dict(id=row[0], source=row[1], relation=row[2], target=row[3], source_revision=row[4],
+                            target_revision=row[5], declaration=row[6], reason=row[7],
+                            resolution=row[8], resolved_at=row[9]) for row in rows]
             self.store.screen(results)
             return results

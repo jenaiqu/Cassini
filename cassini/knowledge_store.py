@@ -9,7 +9,7 @@ from cassini.brain import SqliteBrain
 from cassini.brain_rules import clean_project
 from cassini.knowledge_schema import migrate
 from cassini.knowledge_types import (
-    KINDS, LIFECYCLE, VISIBILITY, Entity, KnowledgeError, digest, encoded, fields,
+    KINDS, LIFECYCLE, STATUS, VISIBILITY, Entity, KnowledgeError, digest, encoded, fields,
     identifier, integer, one_of, read_json, screened, string,
 )
 
@@ -28,6 +28,9 @@ class KnowledgeStore:
         with self._brain._lock:
             db = self._brain._conn()
             nested = db.in_transaction
+            if nested and not write:
+                yield db
+                return
             db.execute("SAVEPOINT kw_nested" if nested else ("BEGIN IMMEDIATE" if write else "BEGIN"))
             try:
                 yield db
@@ -54,6 +57,12 @@ class KnowledgeStore:
 
     def entity(self, row: tuple) -> Entity:
         item = Entity(*row[:2], row[2] or None, *row[3:7], read_json(row[7]), *row[8:])
+        one_of(item.kind, KINDS)
+        one_of(item.visibility, VISIBILITY)
+        one_of(item.status, STATUS)
+        one_of(item.lifecycle, LIFECYCLE)
+        if not isinstance(item.data, dict) or fields(item.kind, item.data) != item.data:
+            raise KnowledgeError("Invalid stored knowledge fields.")
         self.screen(asdict(item))
         return item
 

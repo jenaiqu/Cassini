@@ -3,6 +3,7 @@ from dataclasses import asdict, dataclass
 
 from cassini.brain_rules import query_words
 from cassini.knowledge_graph import KnowledgeGraph
+from cassini.knowledge_schema import CURRENT
 from cassini.knowledge_types import (
     KINDS, LIFECYCLE, STATUS, Entity, KnowledgeError, integer, one_of, read_json,
 )
@@ -20,31 +21,41 @@ class KnowledgeQuery:
 
 class KnowledgeWeb(KnowledgeGraph):
     def search(self, query: KnowledgeQuery, *, for_context: bool = False) -> list[Entity]:
+        limit = integer(query.limit, 50)
         if not isinstance(query.text, str) or len(query.text) > 4096:
             raise KnowledgeError("Invalid knowledge query.")
         self.store.screen(query.text)
         args = [self.store.scope(query.project), one_of(query.lifecycle, LIFECYCLE)]
-        where = ["c.project=?", "c.lifecycle=?"]
+        where = ["e.project=?", "r.lifecycle=?"]
         for col, value, choices in (("kind", query.kind, KINDS), ("status", query.status, STATUS)):
             if value is not None:
-                where.append(f"c.{col}=?")
+                where.append(f"{col}=?")
                 args.append(one_of(value, choices))
         if for_context:
-            where.append("c.visibility!='private' AND c.lifecycle='current'")
-        source, order = "kw_current c", "c.id"
+            where.append("e.visibility!='private' AND r.lifecycle='current'")
+        sql, order = CURRENT, "e.id"
         if query.text:
             words = query_words(query.text)[:16]
             if not words:
                 return []
-            source += " JOIN kw_entity e ON e.id=c.id JOIN kw_fts ON kw_fts.rowid=e.rowid"
+            sql += " JOIN kw_fts ON kw_fts.rowid=e.rowid"
             where.append("kw_fts MATCH ?")
             args.append(" OR ".join(f'"{word}"' for word in words))
-            order = "bm25(kw_fts), c.id"
-        args.append(integer(query.limit, 50))
+            order = "bm25(kw_fts), e.id"
+        args.append(limit)
         with self.store.transaction(write=False) as db:
-            rows = db.execute(f"SELECT c.* FROM {source} WHERE {' AND '.join(where)} "
+            rows = db.execute(f"{sql} WHERE {' AND '.join(where)} "
                               f"ORDER BY {order} LIMIT ?", args)
             return [self.store.entity(row) for row in rows]
+
+    def similar(self, id: str, *, project: str | None = None, limit: int = 10) -> list[dict]:
+        """Suggest lexical matches for operator review without writing a relationship."""
+        integer(limit, 20)
+        with self.store.transaction(write=False):
+            item = self.store.get(id, project=project)
+            hits = self.search(KnowledgeQuery(item.text, project, item.kind, limit=limit + 1))
+            return [dict(id=hit.id, revision=hit.revision, text=hit.text)
+                    for hit in hits if hit.id != id][:limit]
 
     def provenance(self, id: str, *, project: str | None = None) -> dict:
         with self.store.transaction(write=False) as db:
@@ -112,5 +123,5 @@ class KnowledgeWeb(KnowledgeGraph):
             if db.execute("SELECT 1 FROM sqlite_master WHERE name='kw_proposal'").fetchone():
                 pending = db.execute("SELECT count(*) FROM kw_proposal WHERE project=? AND state='pending'",
                                      (scope,)).fetchone()[0]
-            return dict(schema=1, entities=sum(kinds.values()), kinds=kinds, statuses=statuses,
+            return dict(schema=2, entities=sum(kinds.values()), kinds=kinds, statuses=statuses,
                         relationships_including_history=edges, pending=pending)

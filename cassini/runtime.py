@@ -1,9 +1,11 @@
+from __future__ import annotations
+
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import asdict, replace
 from pathlib import Path
 from threading import RLock
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from cassini.brain import SqliteBrain
 from cassini.brain_rules import clean_project, refuse_secrets
@@ -11,10 +13,7 @@ from cassini.config import Config, MissingKeyError, ProviderConfig
 from cassini.contracts import ModelResponse, Provider, ProviderError
 from cassini.conversations import ConversationStore
 from cassini.gateway import AllTargetsFailed, Gateway
-from cassini.knowledge_query import KnowledgeWeb
-from cassini.knowledge_runtime import ExtractionResult, KnowledgeSession
 from cassini.knowledge_types import KnowledgeError
-from cassini.learning import LearningEngine, Proposal
 from cassini.ledger import UsageLedger
 from cassini.openai_provider import OpenAICompatProvider
 from cassini.ratelimit import RateLimiter
@@ -23,6 +22,11 @@ from cassini.runtime_contracts import (
     Conversation, Interaction, Outcome, RuntimeError, Turn,
 )
 from cassini.spend import SpendGuard
+
+if TYPE_CHECKING:
+    from cassini.knowledge_query import KnowledgeWeb
+    from cassini.knowledge_runtime import ExtractionResult, KnowledgeSession
+    from cassini.learning import LearningEngine, Proposal
 
 ProviderFactory = Callable[[ProviderConfig, str | None], Provider]
 
@@ -64,7 +68,7 @@ class Quasar:
             self.memory = stack.enter_context(SqliteBrain(_private_database(data_dir / "brain.db")))
             self._ledger = stack.enter_context(UsageLedger(_private_database(data_dir / "usage.db")))
             self._config, self._gateway = self._routing(config, provider_factory)
-            self._knowledge = KnowledgeSession(self.memory, self._contains_key)
+            self._session: KnowledgeSession | None = None
             self._resources = stack.pop_all()
 
     def _routing(
@@ -98,6 +102,15 @@ class Quasar:
             raise RuntimeError("Quasar is closed.")
 
     @property
+    def _knowledge(self) -> KnowledgeSession:
+        with self._lock:
+            self._ensure_open()
+            if self._session is None:
+                from cassini.knowledge_runtime import KnowledgeSession
+                self._session = KnowledgeSession(self.memory, self._contains_key)
+            return self._session
+
+    @property
     def knowledge(self) -> KnowledgeWeb:
         self._ensure_open()
         return self._knowledge.web
@@ -124,6 +137,9 @@ class Quasar:
             return self._knowledge.extract(text, request_id=request_id, project=project,
                                            reference=reference, gateway=self._gateway)
 
+    def extraction_status(self, request_id: str, *, project: str | None = None) -> dict:
+        return self._knowledge.extraction_status(request_id, project)
+
     def conversations(self) -> list[Conversation]:
         with self._lock:
             self._ensure_open()
@@ -142,7 +158,7 @@ class Quasar:
                 "memories": self.memory.count(),
                 "available_roles": sorted(name for name, targets in self._config.roles.items() if targets),
                 "ledger_errors": self._gateway.ledger_errors,
-                "knowledge_context_errors": self._knowledge.context_errors,
+                "knowledge_context_errors": self._session.context_errors if self._session else 0,
             }
 
     def _validate(self, turn: Interaction) -> None:

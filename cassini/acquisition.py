@@ -46,7 +46,7 @@ def process(engine: LearningEngine, payload: str, *, project: str | None = None,
             proposals.append(engine.acquire(item["category"], item["text"], data=item.get("data"),
                                             project=project, mode="extract", source_id=source.id,
                                             visibility=visibility))
-        return proposals
+        return list({p.id: p for p in proposals}.values())
 
 
 def record_outcome(engine: LearningEngine, text: str, *, success: bool, conditions: str,

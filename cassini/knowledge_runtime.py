@@ -13,7 +13,7 @@ from cassini.gateway import Gateway, GatewayError
 from cassini.knowledge_context import references
 from cassini.knowledge_query import KnowledgeWeb
 from cassini.knowledge_store import KnowledgeStore
-from cassini.knowledge_types import KnowledgeError, digest, encoded, identifier, read_json, string
+from cassini.knowledge_types import KnowledgeError, digest, encoded, identifier, one_of, read_json, string
 from cassini.learning import LearningEngine, Proposal
 from cassini.runtime_memory import recall_context
 
@@ -79,7 +79,7 @@ class KnowledgeSession:
                 gateway: Gateway) -> ExtractionResult:
         store = self.web.store
         text, reference = string(text, 4096), string(reference, 500)
-        store.screen([text, reference, INSTRUCTIONS])
+        store.screen([text, reference, request_id, INSTRUCTIONS])
         request_id = identifier(request_id)
         scope = store.scope(project)
         key = digest([scope, text, reference])
@@ -95,21 +95,37 @@ class KnowledgeSession:
                 return ExtractionResult(request_id, tuple(read_json(row[2])), row[3])
             db.execute("INSERT INTO kw_extract_v1 VALUES(?,?,?,'started',NULL,0)", (request_id, key, scope))
         request = ModelRequest("extract", (ChatMessage("system", INSTRUCTIONS), ChatMessage("user", text)), 512)
-        errors = gateway.ledger_errors
+        previous_errors = gateway.ledger_errors
         try:
             response = gateway.complete(request, task_id="extraction-" + request_id)
             with store.transaction() as db:
                 pending = process(engine, response.text, project=project, reference=reference,
                                   origin="model", source_text=text)
                 ids = tuple(item.id for item in pending)
-                errors = gateway.ledger_errors - errors
+                errors = gateway.ledger_errors - previous_errors
                 db.execute("UPDATE kw_extract_v1 SET state='completed',results=?,ledger_errors=? WHERE id=?",
                            (encoded(ids), errors, request_id))
         except (GatewayError, ProviderError, KnowledgeError, sqlite3.Error):
             with store.transaction() as db:
-                db.execute("UPDATE kw_extract_v1 SET state='failed' WHERE id=?", (request_id,))
+                db.execute("UPDATE kw_extract_v1 SET state='failed',ledger_errors=? WHERE id=?",
+                           (gateway.ledger_errors - previous_errors, request_id))
             raise KnowledgeError("Extraction failed. No candidates committed for this job.") from None
         return ExtractionResult(request_id, ids, errors)
+
+    def extraction_status(self, request_id: str, project: str | None) -> dict:
+        store = self.web.store
+        id, scope = identifier(request_id), store.scope(project)
+        with store.transaction(write=False) as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='kw_extract_v1'").fetchone():
+                row = db.execute("SELECT state,results,ledger_errors FROM kw_extract_v1 WHERE id=? AND project=?",
+                                 (id, scope)).fetchone()
+                if row:
+                    ids = [identifier(value) for value in read_json(row[1])] if row[1] else []
+                    state = one_of(row[0], ("started", "completed", "failed"))
+                    result = dict(request_id=id, state=state, proposal_ids=ids, ledger_errors=row[2])
+                    store.screen(result)
+                    return result
+            raise KnowledgeError("Extraction job unavailable in the selected project.")
 
     def process_turn(self, turns: list, turn_id: int, conversation: str,
                      project: str | None) -> list[Proposal]:

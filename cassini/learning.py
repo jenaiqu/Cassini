@@ -182,7 +182,8 @@ class LearningEngine:
             entity = self.store.revise(p.target, p.text, project=p.project, data=p.data,
                                        source_id=p.source, expected_revision=p.target_revision, reason=reason)
         else:
-            basis = "inferred" if p.category == "inference" or p.mode == "extract" else "observed"
+            generated = p.source and self.store.get(p.source, project=p.project).data["type"] in ("model", "interaction")
+            basis = "inferred" if generated or p.category == "inference" or p.mode == "extract" else "observed"
             entity = self.store.create(CATEGORIES[p.category], p.text, project=p.project, data=p.data,
                                        visibility=p.visibility, source_id=p.source, basis=basis)
         if p.outcome:

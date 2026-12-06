@@ -83,11 +83,16 @@ def digest(value: Any) -> str:
     return hashlib.sha256(encoded(value).encode("utf-8")).hexdigest()
 
 
-def screened(value: Any, contains_key: Callable[[str], bool], depth: int = 0) -> None:
-    if depth > 5:
-        raise KnowledgeError("Structured input exceeds nesting limit.")
+def screened(value: Any, contains_key: Callable[[str], bool], depth: int = 0,
+             budget: list[int] | None = None) -> None:
+    if budget is None:
+        budget = [8192, 262144]
+    budget[0] -= 1
+    if depth > 5 or budget[0] < 0:
+        raise KnowledgeError("Structured input exceeds inspection limits.")
     if isinstance(value, str):
-        if len(value) > 4096 or contains_key(value):
+        budget[1] -= len(value)
+        if len(value) > 4096 or budget[1] < 0 or contains_key(value):
             raise KnowledgeError("Protected or oversized knowledge input.")
         try:
             value.encode("utf-8")
@@ -101,9 +106,9 @@ def screened(value: Any, contains_key: Callable[[str], bool], depth: int = 0) ->
             for key in value:
                 if not isinstance(key, str):
                     raise KnowledgeError("Invalid structured field name.")
-                screened(key, contains_key, depth + 1)
+                screened(key, contains_key, depth + 1, budget)
         for item in value.values() if isinstance(value, dict) else value:
-            screened(item, contains_key, depth + 1)
+            screened(item, contains_key, depth + 1, budget)
     elif value is not None and type(value) not in (bool, int):
         raise KnowledgeError("Unsupported structured value.")
 

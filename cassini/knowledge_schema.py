@@ -49,6 +49,8 @@ CORE = (
 CURRENT = """SELECT e.id,e.kind,e.project,e.visibility,e.origin,e.revision,r.text,r.data,
     r.source_id,r.source_revision,COALESCE((
       SELECT v.status FROM kw_validation v JOIN kw_entity ev ON ev.id=v.evidence AND ev.revision=v.er
+      JOIN kw_revision proof ON proof.entity=ev.id AND proof.seq=ev.revision
+      JOIN kw_entity src ON src.id=proof.source_id AND src.revision=proof.source_revision
       WHERE v.entity=e.id AND v.rev=e.revision ORDER BY v.id DESC LIMIT 1), r.basis) AS status,
     r.lifecycle,r.reason,r.at,e.created FROM kw_entity e
     JOIN kw_revision r ON r.entity=e.id AND r.seq=e.revision"""
@@ -60,9 +62,13 @@ def migrate(db: sqlite3.Connection) -> str:
         for statement in CORE:
             db.execute(statement)
         db.execute("CREATE VIEW kw_current AS " + CURRENT)
-        db.execute("INSERT INTO kw_meta VALUES(1,1,?)", (uuid4().hex,))
+        db.execute("INSERT INTO kw_meta VALUES(1,2,?)", (uuid4().hex,))
     row = db.execute("SELECT version,node FROM kw_meta WHERE singleton=1").fetchone()
-    if row is None or row[0] != 1:
+    if row is None or row[0] not in (1, 2):
         raise KnowledgeError("Unsupported Knowledge Web schema.")
+    if row[0] == 1:
+        db.execute("DROP VIEW kw_current")
+        db.execute("CREATE VIEW kw_current AS " + CURRENT)
+        db.execute("UPDATE kw_meta SET version=2 WHERE singleton=1")
     db.execute("SELECT id,revision FROM kw_current LIMIT 0")
     return row[1]
