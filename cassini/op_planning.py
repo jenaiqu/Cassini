@@ -58,10 +58,12 @@ def draft(ops, request: str, source: str, *, project=None, model=False) -> dict:
         raw = _generate(ops, source, scope, key) if model else source
         validate_plan(raw, ops.runtime._contains_key)
         with ops.store.transaction() as db:
-            db.execute("UPDATE op_plan SET state='draft',body=? WHERE id=?", (encoded(read_json(raw)), key))
+            if db.execute("UPDATE op_plan SET state='draft',body=? WHERE id=? AND state='started'",
+                          (encoded(read_json(raw)), key)).rowcount != 1:
+                raise OperationError("Plan no longer accepts a result.")
     except (KnowledgeError, GatewayError, ProviderError, sqlite3.Error):
         with ops.store.transaction() as db:
-            db.execute("UPDATE op_plan SET state='failed' WHERE id=?", (key,))
+            db.execute("UPDATE op_plan SET state='failed' WHERE id=? AND state='started'", (key,))
         raise OperationError("Planning failed. No action was submitted.") from None
     return describe(ops, key, project=project)
 
@@ -82,6 +84,15 @@ def describe(ops, plan_id, *, project=None, by_request=False) -> dict:
                            "WHERE l.plan=? AND j.project=? AND j.owner=? ORDER BY l.step LIMIT 16",
                            (plan_id, scope, ops.owner))
         return dict(id=plan_id, state=row["state"], plan=body, jobs=[dict(r) for r in links])
+
+
+def cancel_draft(ops, plan_id: str, *, project=None) -> dict:
+    """Discard a pending planning result without retrying or claiming transport cancellation."""
+    scope = ops.scope(project)
+    with ops.store.transaction() as db:
+        db.execute("UPDATE op_plan SET state='cancelled' WHERE id=? AND project=? AND owner=? "
+                   "AND state='started'", (identifier(plan_id), scope, ops.owner))
+    return describe(ops, plan_id, project=project)
 
 
 def stage(ops, plan_id: str, step_id: str, *, project=None) -> dict:

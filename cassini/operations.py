@@ -122,7 +122,10 @@ class Operations:
             if row["state"] != "awaiting_approval":
                 raise OperationError("This job cannot receive approval.")
             action = current_action(self, row)
+        prompted = time.monotonic()
         accepted = owner_consent(action)
+        if time.monotonic() - prompted >= 300:
+            raise OperationError("Approval preview expired. Review it again.")
         with self.store.transaction() as db:
             row = self.row(db, job, project)
             if row["state"] != "awaiting_approval" or current_action(self, row) != action:

@@ -5,7 +5,7 @@ import json
 from cassini.knowledge_cli import _stdin
 from cassini.knowledge_types import read_json
 from cassini.op_contracts import OperationError
-from cassini.op_planning import describe, draft, stage
+from cassini.op_planning import cancel_draft, describe, draft, stage
 
 
 class _Parser(argparse.ArgumentParser):
@@ -23,7 +23,7 @@ def parse(argv: list[str], namespace: argparse.Namespace) -> argparse.Namespace:
             action.add_argument("--before", type=int, default=2**63-1)
     subs.add_parser("describe").add_argument("cap")
     for name in ("status", "preview", "approve", "reject", "submit", "run", "audit", "attempts",
-                 "cancel", "reconcile", "show-plan", "plan-receipt", "learn-result", "authorization"):
+                 "cancel", "reconcile", "show-plan", "plan-receipt", "cancel-plan", "learn-result", "authorization"):
         action = subs.add_parser(name)
         action.add_argument("id")
         if name == "audit":
@@ -67,6 +67,8 @@ def command(ops, a: argparse.Namespace) -> int:
             result = ops.propose_learning(a.id, **scope)
         case "show-plan" | "plan-receipt":
             result = describe(ops, a.id, **scope, by_request=a.action == "plan-receipt")
+        case "cancel-plan":
+            result = cancel_draft(ops, a.id, **scope)
         case "stage":
             result = stage(ops, a.id, a.step, **scope)
         case _:

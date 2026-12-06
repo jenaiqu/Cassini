@@ -31,7 +31,7 @@ class ConversationStore:
         return Conversation(conversation_id, _project(event))
 
     def conversations(self) -> list[Conversation]:
-        return [self.get(task_id) for task_id in self._log.tasks()]
+        return [Conversation(event.task_id, _project(event)) for event in self._log.first_events()]
 
     def count(self) -> int:
         count = 0

@@ -38,21 +38,34 @@ DDL = (
 )
 
 
+def _private_file(path: Path, *, optional: bool = False) -> bool:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return optional
+    return (stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid()
+            and not info.st_mode & 0o077 and info.st_nlink == 1)
+
+
 def private_store(path: Path) -> bool:
     if os.name != "posix":
         return False
-    for item in (path.parent, path):
-        info = item.lstat()
-        if info.st_uid != os.geteuid() or info.st_mode & 0o077 or stat.S_ISLNK(info.st_mode):
+    try:
+        directory = path.parent.lstat()
+        if directory.st_uid != os.geteuid() or directory.st_mode & 0o077:
             return False
-    for parent in path.absolute().parents:
-        info = parent.lstat()
-        if not stat.S_ISDIR(info.st_mode) or info.st_uid not in (0, os.geteuid()):
-            return False
-        if info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX:
-            return False
-    info = path.lstat()
-    return stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+        for parent in path.absolute().parents:
+            info = parent.lstat()
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid not in (0, os.geteuid()):
+                return False
+            if info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX:
+                return False
+        return _private_file(path) and all(
+            _private_file(path.with_name(path.name + suffix), optional=True)
+            for suffix in ("-journal", "-wal", "-shm")
+        )
+    except OSError:
+        return False
 
 
 class JobStore:
