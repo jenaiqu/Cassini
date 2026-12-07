@@ -152,3 +152,61 @@ def test_telemetry_backpressure_keeps_schedule_and_grant_intact(tmp_path, monkey
         assert runtime.operations.records(project="atlas") == []
         measured[0] = 20
         assert bg.tick(fence)["result"] == {"value": 42}
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Standing grants use private POSIX storage")
+def test_scoped_diagnostics_preserve_findings_and_resume_after_restart(tmp_path, clock):
+    from contextlib import closing
+
+    from cassini.background_maintenance import findings, scan
+
+    with Quasar(tmp_path) as runtime:
+        bg = Background(runtime.operations)
+        web = runtime.knowledge
+        source = web.store.create("source", "Synthetic source", project="atlas")
+        first = web.store.create("claim", "A sample claim", project="atlas", source_id=source.id)
+        second = web.store.create("claim", "A SAMPLE CLAIM", project="atlas")
+        outsider = web.store.create("claim", "a sample Claim", project="atlas")
+        web.store.create("claim", "A SAMPLE CLAIM", project="another-project")
+        edge = web.link(first.id, "related_to", outsider.id, project="atlas")
+        entries = [{"cap": "knowledge.evidence", "args": {"entity": item.id}} for item in (first, second)]
+        mission = bg.missions.create("atlas", "Review local records", "Record diagnostics", entries)["id"]
+        grant = bg.missions.authorize("atlas", mission)["id"]
+        with closing(sqlite3.connect(tmp_path / "brain.db")) as db, db:
+            db.execute("UPDATE kw_edge SET tr=999 WHERE id=?", (edge.id,))
+            db.execute("UPDATE kw_revision SET source_revision=999 WHERE entity=?", (first.id,))
+        assert scan(bg, "atlas", mission, grant)["inspected"] == 1
+        before, = findings(bg, "atlas", mission)
+        assert before["issues"] == ["broken_source_reference", "broken_relationship"]
+        assert before["duplicates"] == [{"id": second.id, "revision": 1}]
+
+    with Quasar(tmp_path) as runtime:
+        bg = Background(runtime.operations)
+        result = scan(bg, "atlas", mission, grant)
+        assert result["state"] == "completed" and result["inspected"] == 2
+        after, history = findings(bg, "atlas", mission)
+        assert before == history
+        assert after["issues"] == ["missing_source_provenance"]
+        assert after["duplicates"] == [{"id": first.id, "revision": 1}]
+        assert bg.ops.runtime.knowledge.store.get(outsider.id, project="atlas") == outsider
+        assert scan(bg, "atlas", mission, grant)["inspected"] == 2
+        assert findings(bg, "atlas", mission) == [after, history]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Standing grants use private POSIX storage")
+def test_diagnostics_accept_a_preserved_source_revision(tmp_path, clock):
+    from cassini.background_maintenance import findings, scan
+
+    with Quasar(tmp_path) as runtime:
+        bg = Background(runtime.operations)
+        store = runtime.knowledge.store
+        source = store.create("source", "Original edition", project="atlas")
+        claim = store.create("claim", "Recorded claim", project="atlas", source_id=source.id)
+        entries = [{"cap": "knowledge.evidence", "args": {"entity": claim.id}}]
+        mission = bg.missions.create("atlas", "Review provenance", "Record diagnostics", entries)["id"]
+        grant = bg.missions.authorize("atlas", mission)["id"]
+        store.revise(source.id, "New edition", project="atlas", expected_revision=1, reason="Fixture revision")
+        assert scan(bg, "atlas", mission, grant)["state"] == "completed"
+        finding, = findings(bg, "atlas", mission)
+        assert finding["issues"] == []
+        assert store.get(claim.id, project="atlas").source_revision == 1
