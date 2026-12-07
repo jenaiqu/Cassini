@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from cassini.background_maintenance import maintain
 from cassini.background_research import progress
-from cassini.background_resources import reserve, resource_ready
+from cassini.background_resources import MAX_TELEMETRY_AGE, reserve, resource_ready
 from cassini.background_store import (
     MAX_RECOVERY_RETRIES, audit, cancel_unstarted, control, failed_without_effect, install, retry_after_contention, schedule,
 )
@@ -185,12 +185,13 @@ class Background:
         return job
 
     def _select(self, fence):
+        sampled_at = time.monotonic()
         ready = resource_ready(self.ops.store.path)
-        now = int(time.time())
         with self.ops.store.transaction() as db:
             store_identity(db)
+            now = int(time.time())
             self._renew(db,fence,now)
-            if not ready:
+            if not ready or time.monotonic() - sampled_at > MAX_TELEMETRY_AGE:
                 return None
             progress(db,self,now)
             row = db.execute("""SELECT * FROM bg_schedule WHERE owner=? AND state IN ('ready','claimed')

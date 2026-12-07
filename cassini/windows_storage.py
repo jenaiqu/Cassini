@@ -70,3 +70,27 @@ def private_path(path: Path, owner_sid: str, *, directory: bool = False) -> bool
         return private_descriptor(_descriptor(path.absolute()), owner_sid, directory=directory)
     except (AttributeError, OSError):
         return False
+
+
+def effective_open(path: Path, rights: int) -> bool:
+    """Probe access under the calling Windows identity without modifying the object."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    open_file = kernel.CreateFileW
+    open_file.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    ]
+    open_file.restype = wintypes.HANDLE
+    close = kernel.CloseHandle
+    close.argtypes = [wintypes.HANDLE]
+    close.restype = wintypes.BOOL
+    # OPEN_EXISTING, open the final reparse point itself, allow directory handles.
+    handle = open_file(str(path.absolute()), rights, 7, None, 3, 0x02200000, None)
+    if handle == ctypes.c_void_p(-1).value:
+        error = ctypes.get_last_error()
+        if error == 5:  # ERROR_ACCESS_DENIED
+            return False
+        raise ctypes.WinError(error)
+    if not close(handle):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return True

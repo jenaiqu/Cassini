@@ -19,6 +19,12 @@ class MemoryStatus(ctypes.Structure):
 
 def cpu_counters() -> tuple[int, int] | None:
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    groups = getattr(kernel, "GetActiveProcessorGroupCount", None)
+    if groups is not None:
+        groups.argtypes = []
+        groups.restype = wintypes.WORD
+        if groups() != 1:
+            return None
     read = kernel.GetSystemTimes
     read.argtypes = [ctypes.POINTER(wintypes.FILETIME)] * 3
     read.restype = wintypes.BOOL

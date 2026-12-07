@@ -10,10 +10,15 @@ from cassini.op_contracts import OperationError
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
+def _local_absolute(path: Path) -> bool:
+    return (path.is_absolute() and not path.drive.startswith("\\")
+            and all(":" not in part for part in path.parts[1:]))
+
+
 def registration(data: Path, config: Path) -> tuple[str, str]:
     data = data.resolve()
     paths = (sys.executable, str(data), str(config.resolve()))
-    if any(not Path(path).is_absolute() or any(c in path for c in '"%\r\n\0') for path in paths):
+    if any(not _local_absolute(Path(path)) or any(c in path for c in '"%\r\n\0') for path in paths):
         raise OperationError("Unsupported Windows startup path.")
     args = [paths[0], "-I", "-m", "cassini", "--data-dir", paths[1], "--config", paths[2],
             "background", "start", "--automatic"]
@@ -34,18 +39,18 @@ def registry():
         raise OperationError("Windows startup registry access or verification failed.") from None
 
 
-def state(reg, name: str, expected: str) -> str:
+def state(reg, name: str, expected: str, *, key_path: str = RUN_KEY) -> str:
     try:
-        with reg.OpenKey(reg.HKEY_CURRENT_USER, RUN_KEY, access=reg.KEY_QUERY_VALUE) as key:
+        with reg.OpenKey(reg.HKEY_CURRENT_USER, key_path, access=reg.KEY_QUERY_VALUE) as key:
             value, kind = reg.QueryValueEx(key, name)
     except FileNotFoundError:
         return "absent"
     return "registered" if value == expected and kind == reg.REG_SZ else "conflict"
 
 
-def change(reg, name: str, expected: str, wanted: str) -> None:
+def change(reg, name: str, expected: str, wanted: str, *, key_path: str = RUN_KEY) -> None:
     open_key = reg.OpenKey if wanted == "absent" else reg.CreateKeyEx
-    with open_key(reg.HKEY_CURRENT_USER, RUN_KEY, access=reg.KEY_SET_VALUE) as key:
+    with open_key(reg.HKEY_CURRENT_USER, key_path, access=reg.KEY_SET_VALUE) as key:
         if wanted == "absent":
             reg.DeleteValue(key, name)
         else:

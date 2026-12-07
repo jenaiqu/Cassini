@@ -130,3 +130,28 @@ def test_maintenance_contention_budget_persists_across_restart(tmp_path, clock, 
             assert db.execute("SELECT enabled,remaining FROM bg_maintenance").fetchone()[:] == (0, 0)
             assert db.execute("SELECT event FROM bg_audit WHERE subject=? ORDER BY seq DESC",
                               (key,)).fetchone()[0] == "maintenance_recovery_exhausted"
+
+
+def test_telemetry_that_ages_during_writer_wait_defers_admission(tmp_path, clock, monkeypatch):
+    import time
+
+    wall = [100]
+    monkeypatch.setattr(time, "monotonic", lambda: wall[0])
+
+    def ready(_path):
+        wall[0] += 6
+        return True
+
+    with Quasar(tmp_path) as runtime:
+        bg = Background(runtime.operations)
+        claim = runtime.knowledge.store.create("claim", "Evidence to check", project="atlas")
+        key, grant = evidence_mission(bg, claim.id)
+        report = discover(bg, "atlas", key, grant, uuid4().hex)
+        fence = bg.start()
+        with monkeypatch.context() as patch:
+            patch.setattr("cassini.background.resource_ready", ready)
+            assert bg.tick(fence) is None
+        assert runtime.operations.records(project="atlas") == []
+        assert bg.tick(fence)["state"] == "completed"
+        bg.tick(fence)
+        assert inspect(bg, "atlas", report["session"])["state"] == "completed"
