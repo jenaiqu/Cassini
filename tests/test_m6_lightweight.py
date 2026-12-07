@@ -105,3 +105,50 @@ def test_retry_resumes_a_queued_job_without_creating_second_attempt(tmp_path, mo
         clock[0] = row["due"]
         assert bg.tick(fence)["id"] == row["job"]
         assert len(runtime.operations.records(project="atlas")) == 1
+
+
+@pytest.mark.parametrize("change", [
+    {"cpu_percent": None}, {"cpu_percent": 95}, {"available_memory": None},
+    {"available_memory": 255 * 1024**2}, {"available_disk": None}, {"available_disk": 63 * 1024**2},
+    {"started_at": 10-6}, {"started_at": 11},
+])
+def test_required_telemetry_needs_fresh_measurements(tmp_path, monkeypatch, change):
+    from cassini.background_resources import MIB, Telemetry, resource_ready
+
+    values = dict(started_at=10, cpu_percent=30, available_memory=512*MIB, available_disk=128*MIB)
+    monkeypatch.setattr("cassini.background_resources.time.monotonic", lambda: 10)
+    monkeypatch.setattr("cassini.background_resources.sample_telemetry", lambda _: Telemetry(**(values | change)))
+    assert not resource_ready(tmp_path/"conversations.db")
+    monkeypatch.setattr("cassini.background_resources.sample_telemetry", lambda _: Telemetry(**values))
+    assert resource_ready(tmp_path/"conversations.db")
+
+
+def test_cpu_sampler_measures_counter_deltas_and_rejects_reset(monkeypatch):
+    from cassini.background_resources import _cpu_percent
+
+    monkeypatch.setattr("cassini.background_resources.time.sleep", lambda _: None)
+    for values, expected in [(((100, 80), (120, 90)), 50.0), (((100, 80), (10, 5)), None)]:
+        samples = iter(values)
+        monkeypatch.setattr("cassini.background_resources._cpu_counters", lambda: next(samples))
+        assert _cpu_percent() == expected
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Standing grants use private POSIX storage")
+def test_telemetry_backpressure_keeps_schedule_and_grant_intact(tmp_path, monkeypatch):
+    from cassini.background_resources import MIB, Telemetry
+
+    measured = [None]
+    monkeypatch.setattr("cassini.background_resources.time.monotonic", lambda: 100)
+    monkeypatch.setattr("cassini.background_resources.sample_telemetry",
+                        lambda _: Telemetry(100, measured[0], 512*MIB, 128*MIB))
+    monkeypatch.setattr("cassini.missions.confirm_terminal", lambda *_: True)
+    with Quasar(tmp_path) as runtime:
+        bg = Background(runtime.operations)
+        mission, grant, child = setup(bg)
+        task = bg.enqueue("atlas", mission, grant, child)
+        fence = bg.start()
+        assert bg.tick(fence) is None
+        assert bg.inspect("atlas", task)["state"] == "ready"
+        assert runtime.operations.records(project="atlas") == []
+        measured[0] = 20
+        assert bg.tick(fence)["result"] == {"value": 42}

@@ -1,14 +1,12 @@
 """Owner-invoked scheduler for existing deterministic mission capabilities."""
-import shutil
 import sqlite3
 import time
-from pathlib import Path
 from threading import Event
 from uuid import uuid4
 
 from cassini.background_maintenance import maintain
 from cassini.background_research import progress
-from cassini.background_resources import memory_ready, reserve
+from cassini.background_resources import reserve, resource_ready
 from cassini.background_store import (
     MAX_RECOVERY_RETRIES, audit, cancel_unstarted, control, failed_without_effect, install, retry_after_contention, schedule,
 )
@@ -24,7 +22,6 @@ from cassini.op_store import transient_contention
 # Each profile still admits only one local operation per scheduler slice.
 POLL_SECONDS = {"idle": 30, "balanced": 10, "performance": 3}
 LEASE_SECONDS = 90
-MIN_DISK_BYTES = 64 * 1024 * 1024
 
 
 class Background:
@@ -188,11 +185,12 @@ class Background:
         return job
 
     def _select(self, fence):
+        ready = resource_ready(self.ops.store.path)
         now = int(time.time())
         with self.ops.store.transaction() as db:
             store_identity(db)
             self._renew(db,fence,now)
-            if not resource_ready(self.ops.store.path):
+            if not ready:
                 return None
             progress(db,self,now)
             row = db.execute("""SELECT * FROM bg_schedule WHERE owner=? AND state IN ('ready','claimed')
@@ -280,10 +278,3 @@ class Background:
         finally:
             self.release(fence)
 
-
-def resource_ready(path: Path) -> bool:
-    """Reserve enough disk for the bounded database slice. No model runs here."""
-    try:
-        return memory_ready() and shutil.disk_usage(path.parent).free >= MIN_DISK_BYTES
-    except OSError:
-        return False
