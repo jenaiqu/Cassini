@@ -55,3 +55,19 @@ M6 PARTIALLY COMPLETED — REMAINING WORK DOCUMENTED
 Release acceptance remains open. The research coordinator runs bounded existing objective graphs with verified receipts. It does not independently formulate new hypotheses or verify scientific conclusions. Maintenance records scoped gaps, retirement and changed evidence snapshots. Fuller duplicate, broken-reference and procedure diagnosis still needs coverage. Coordinated grant loss handling and targeted stale-read repair passed. Automatic retry/backoff and breaker policies remain incomplete. Cross-process reservation coverage is limited to chat, extraction and scheduler slices sharing a private POSIX data directory. Broader CPU/VRAM telemetry, cross-directory fairness, Windows native startup, Windows privacy and restore, and live 6B+ model evaluation remain open. Stage 3 requires separate authorization and demonstrated isolation. M7 has not begun.
 
 [Paired performance](M6_PERFORMANCE.md) · [Operations](M6_OPERATIONS.md) · [Recovery](M6_SECURITY_AND_RECOVERY.md)
+
+## Final lightweight pass from 6439770
+
+| Checkpoint | Verified behavior |
+| --- | --- |
+| `7e2a105` | New schedules have two automatic retries for confirmed SQLite contention, with persistent 5- and 10-second backoff. Existing schedules retain their stored budget. Restart preserves the deadline and attempts. Revocation and suspension prevent retries. Unresolved effects remain with M4 reconciliation. Exhaustion is visible in schedule state and audit history. |
+| `1fb312f` | Background admission requires Linux aggregate CPU below 95%, at least 256 MiB available RAM and 64 MiB free on the data volume. Samples older than five seconds and unavailable measurements defer work. CPU sampling uses a 20 ms interval before acquiring the database write transaction. |
+| `f4fb1b4` | Maintenance keeps its existing cursor and durable finding history. It checks current revisions, pinned sources, bounded relationship references and same-kind normalized duplicate candidates within approved targets. It inspects up to 32 edges in each direction per target and records when the limit is reached. It preserves original records and historical revisions. |
+
+The focused suite exercised recovery exhaustion, restart, authority changes, telemetry backpressure, diagnostics scope and cursor continuity. The full regression run reported **763 passed in 25.97s**. Ruff, both size checks, compilation and all 94 protected baseline comparisons passed. The closing documentation checkpoint and working-tree status are recorded in [HANDOFF.md](../HANDOFF.md).
+
+Remaining M6 gates include workstation validation of Windows startup, ACLs and restore, live 6B+ evaluation, and broader research and operational integration. Systems without Linux CPU and memory measurements defer background work. GPU telemetry, cross-directory coordination and comprehensive historical graph diagnostics remain open. Recovery is limited to confirmed SQLite contention. Stage 3 remains disabled.
+
+Recommended next task is Windows workstation validation of owner-controlled startup, private storage and restore, followed by a Windows resource adapter backed by native tests.
+
+**M6 PARTIALLY COMPLETED — REMAINING WORK DOCUMENTED**
