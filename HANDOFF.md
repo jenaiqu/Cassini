@@ -1,35 +1,29 @@
 ## Done
 
-Continued M6 from clean local `main` at `6439770`.
+Continued on local `main` from `2d6b2c6`. Implementation checkpoint `22e58f2` adds Windows CPU and memory readers, a per-user startup registry adapter, read-only ACL diagnostics and disposable three-store recovery tests. The pass also fixes a directional maintenance gap for references to nonexistent future revisions. The final commit is this documentation checkpoint. The working tree is clean.
 
-- `7e2a105` bounds automatic SQLite contention recovery, persists backoff and escalates after exhaustion. Admission rechecks authority, and unresolved effects remain subject to M4 reconciliation.
-- `1fb312f` requires fresh CPU, available RAM and free disk telemetry before background admission.
-- `f4fb1b4` adds scoped broken-reference, duplicate and provenance findings to the existing maintenance cursor. Tests verify findings survive reopening and original evidence is preserved.
-
-The final Git commit is this documentation checkpoint, `checkpoint: M6 Record lightweight pass verification and release gates`, on local `main`. Implementation checkpoints are listed above. Working tree clean after the documentation checkpoint.
-
-[Acceptance](docs/M6_ACCEPTANCE.md) · [Operations](docs/M6_OPERATIONS.md) · [Authority matrix](docs/M6_DECISIONS.md)
+[Acceptance](docs/M6_ACCEPTANCE.md) · [Workstation procedure](docs/M6_OPERATIONS.md#windows-workstation-acceptance)
 
 ## Blocked
 
-Windows native startup, ACLs and restore require validation on the target workstation. Live 6B+ evaluation, broader research and operational integration, and comprehensive diagnostics remain open. Stage 3 remains disabled pending separate authorization and demonstrated isolation.
+This environment was Linux. Zero Windows integration tests ran. Actual startup registration, local Windows owner confirmation, effective ACL and inheritance checks, protected restore and Windows worker termination and reservation cleanup are pending. The existing Windows privacy and owner-consent gates remain enforced. Stage 3 remains disabled.
 
 ## Test result
 
 ```text
-37 passed in 2.95s
-763 passed in 25.97s
+49 passed, 2 skipped in 4.96s
+775 passed, 2 skipped in 28.28s
 All checks passed!
 ```
 
-Focused M6 tests, one full regression run, Ruff, both size checks, compilation and `git diff --check` passed. All 94 protected baseline files matched byte for byte, including the frozen contracts, existing tests and specs.
+The skipped tests require native Windows kernel telemetry and ACL calls. Both size checks, compilation, disposable CLI smoke and diff checks passed. All 95 protected baseline files matched byte for byte, including frozen contracts and existing tests and specs.
 
 ## Deviations
 
-Recovery covers confirmed SQLite contention. Previously stored schedules retain their original budget. CPU and RAM use Linux procfs, and missing or stale values defer background work. GPU utilization remains unmeasured. Duplicate checks compare only approved targets, and relationship checks sample a bounded set of references at the current revision.
+Registry changes were exercised only through an in-memory fake. The ACL diagnostic inspects explicit paths and does not provision or alter their ACLs. The backup and restore workflow exists in disposable test fixtures. Linux storage checks establish neither Windows protection nor Windows worker recovery.
 
 ## Questions for the architect
 
-Recommended next task is Windows workstation validation of owner-controlled startup, ACLs and restore. Follow with native telemetry tests. M7 remains separately commissioned.
+Use a disposable Windows account to verify the startup and console trust boundary, inspect effective access from a second account, and drill three-store restore and worker termination before provisioning production startup or removing existing gates. Live 6B+ evaluation remains open.
 
 **M6 PARTIALLY COMPLETED — REMAINING WORK DOCUMENTED**

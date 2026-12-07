@@ -71,3 +71,19 @@ Remaining M6 gates include workstation validation of Windows startup, ACLs and r
 Recommended next task is Windows workstation validation of owner-controlled startup, private storage and restore, followed by a Windows resource adapter backed by native tests.
 
 **M6 PARTIALLY COMPLETED — REMAINING WORK DOCUMENTED**
+
+## Windows compatibility and recovery pass from 2d6b2c6
+
+Implementation checkpoint `22e58f2`. This pass ran on Linux. The Windows kernel and filesystem integration tests were skipped, and no Windows registry, ACL, sign-in or process termination was exercised.
+
+| Area | Evidence and remaining gate |
+| --- | --- |
+| Telemetry | Added Windows CPU counters from `GetSystemTimes` and available physical RAM from `GlobalMemoryStatusEx`. Disk uses the existing data-volume sampler. Mocked tests covered valid readings, missing readings, stale data, pressure and recovery. Keep the existing thresholds. Verify native readings and processor-group coverage on the target. |
+| Startup | Added a per-user Windows Run adapter and actual registry readback. In-memory tests covered default-off behavior, repeated changes, conflict preservation and interruption after a write. The adapter uses isolated Python and expects an installed package. Quasar still blocks Windows registration changes and worker admission through the existing privacy and owner-consent gates. |
+| Private storage | Added read-only ACL diagnostics. Tests exercise conservative descriptor parsing and rejection of unrelated principals. Effective Windows access, parent protections, inheritance, credentials, backups, temporary files and sidecars need validation with a separate local account. Existing ACLs were left intact. |
+| Restore | Disposable three-store SQLite backup and restore verified checksums, database integrity, rollback after injected interruption and rejection of corrupted backups. Linux mission fixtures preserved checkpoint history, audit and receipts and rejected a standing grant bound to the source file. Inspect restores offline. Windows restore privacy and authority continuity remain pending. |
+| Recovery | Existing Linux tests cover process death, fencing, cancellation, reservation cleanup, retry limits, grant loss and uncertain effects. Native Windows process reservations and termination testing remain open. |
+
+A regression run exposed a maintenance gap for relationships that point to a revision beyond the inspected entity's current revision. A bounded lookup now detects that corruption from either direction. Existing tests and frozen contracts were preserved.
+
+**M6 PARTIALLY COMPLETED — REMAINING WORK DOCUMENTED**

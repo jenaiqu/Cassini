@@ -34,3 +34,11 @@ On supported Linux desktops, `startup-status` reports the per-user XDG entry. Af
 `maintenance-enable PROJECT MISSION GRANT` enables one evidence inspection per idle tick. The cursor restarts after a five-minute delay at the end of a scan. Findings are deduplicated by snapshot fingerprint and changes preserve prior revision findings. `maintenance-cancel PROJECT MISSION GRANT` disables the recurring scan. Existing `findings` exposes the history.
 
 On private POSIX storage, interactive chat and extraction hold shared per-directory reservations. A new background tick needs an exclusive reservation. The OS releases a process's reservation when that process exits. Work already in a short background slice can finish before a new foreground request obtains its reservation.
+
+## Windows workstation acceptance
+
+Keep deployment gated. On a disposable Windows account, run `python -m pytest -q tests/test_windows_platform.py tests/test_windows_recovery_drill.py` to exercise the native telemetry and ACL reader, the registry mock and the SQLite restore drill. The registry tests write only to an in-memory fake.
+
+Use `cassini.windows_storage.private_path` with the expected operator SID to inspect each disposable directory and file. The diagnostic accepts only ordinary allow entries for the expected owner, SYSTEM and local Administrators and requires a protected DACL on the inspected directory. Independently confirm effective access denial from an unrelated account. Inspect the persistent databases, live SQLite sidecars, backup and restore outputs, provider credential locations and temporary files while they exist. Use synthetic credentials and record access outcomes without copying credential contents.
+
+For the restore drill, close writers across all three stores before backup, record snapshot checksums and restore into a new private destination. Run SQLite integrity and foreign-key checks before opening the copy for inspection. Compare checkpoints, receipts and audit, and arrange fresh authority only after reconciling uncertain attempts. Follow the same pattern for process termination at job linkage and claim after the Windows reservation and privacy gates have been validated. Production startup settings and the working database are outside the fixture.
