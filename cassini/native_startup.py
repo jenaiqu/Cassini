@@ -47,11 +47,17 @@ def native(service, config: Path, action: str) -> dict:
     if sys.platform == "win32":
         from cassini import windows_startup as windows
 
-        name, expected = windows.registration(service.ops.store.path.parent, config)
+        data = service.ops.store.path.parent
+        name, expected = windows.registration(data, config)
+
+        def recheck():
+            if windows.registration(data, config) != (name, expected):
+                raise OperationError("Windows startup paths changed during confirmation.")
+
         with windows.registry() as reg:
             return _update(service, action, f"HKCU\\{windows.RUN_KEY}\\{name}",
                            lambda: windows.state(reg, name, expected),
-                           lambda wanted: windows.change(reg, name, expected, wanted))
+                           lambda wanted: windows.change(reg, name, expected, wanted), recheck)
     path, expected = _registration(service,config)
     return _update(service, action, str(path), lambda: _state(path, expected),
                    lambda wanted: _desktop_change(path, expected, wanted),
