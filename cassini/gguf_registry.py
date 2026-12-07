@@ -10,9 +10,28 @@ from cassini.local_models import ModelError
 from cassini.model_settings import state
 
 
+def _windows_local_file(path: Path) -> None:
+    import ctypes
+    from ctypes import wintypes
+
+    if not path.drive or path.drive.startswith("\\") or any(":" in part for part in path.parts[1:]):
+        raise ModelError("Use a GGUF file on a local Windows volume.")
+    drive_type = ctypes.WinDLL("kernel32").GetDriveTypeW
+    drive_type.argtypes = [wintypes.LPCWSTR]
+    drive_type.restype = wintypes.UINT
+    if drive_type(path.anchor) not in (2, 3, 5, 6):
+        raise ModelError("Use a GGUF file on a local Windows volume.")
+    for part in (*reversed(path.parents), path):
+        if part.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ModelError("GGUF paths cannot traverse Windows reparse points.")
+
+
 def inspect_file(path: Path, *, checksum: bool = False) -> dict:
     try:
-        path = path.expanduser().resolve(strict=True)
+        path = path.expanduser().absolute()
+        if os.name == "nt":
+            _windows_local_file(path)
+        path = path.resolve(strict=True)
         if not path.is_file() or path.suffix.lower() != ".gguf":
             raise ModelError("Choose a readable .gguf file.")
         with path.open("rb") as stream:

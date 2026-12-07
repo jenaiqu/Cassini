@@ -5,12 +5,9 @@ import re
 from http.client import HTTPException
 from urllib.parse import urlsplit
 
+from cassini.config import ModelError
 from cassini.contracts import ProviderError
 from cassini.openai_provider import urllib_transport_with_headers
-
-
-class ModelError(ValueError):
-    pass
 
 
 RUNTIMES = {"ollama": 11434, "llama.cpp": 8080}

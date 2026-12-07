@@ -239,3 +239,40 @@ def test_timeout_is_explicit_and_keeps_selection(cli, server, monkeypatch):
         assert json.loads(cli.call("models", "test", "Check timeout", code=1).out)["state"] == "failed"
     assert state(cli.data)["active"]["model"] == "first"
     assert json.loads(cli.call("models", "test", "Check recovery").out)["state"] == "verified"
+
+
+def test_unsafe_saved_endpoint_cannot_route_a_chat(cli, server):
+    connect(cli, server)
+
+    def tamper(document):
+        document["active"]["endpoint"] = "http://192.0.2.1:12345"
+
+    state(cli.data, tamper)
+    seen = list(server.requests)
+    assert json.loads(cli.call("models", "status", code=1).out)["state"] == "configuration_error"
+    assert "saved primary" in cli.call("ask", "Must stay local", code=1).err
+    assert server.requests == seen
+    cli.call("models", "disconnect")
+
+
+def test_managed_settings_refuse_public_database_before_routing(cli, server):
+    import os
+
+    if os.name != "posix":
+        pytest.skip("Tests POSIX file permissions")
+    connect(cli, server)
+    (cli.data / "usage.db").chmod(0o644)
+    before = len(server.requests)
+    assert "owner-private" in cli.call("ask", "Must stay local", code=1).err
+    assert len(server.requests) == before
+
+
+def test_windows_gguf_validation_rejects_network_and_alternate_stream_paths():
+    from pathlib import PureWindowsPath
+
+    from cassini.gguf_registry import _windows_local_file
+    from cassini.local_models import ModelError
+
+    for path in (r"\\host\share\example.gguf", r"C:\models\file.gguf:stream"):
+        with pytest.raises(ModelError, match="local Windows volume"):
+            _windows_local_file(PureWindowsPath(path))

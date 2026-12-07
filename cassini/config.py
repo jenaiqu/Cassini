@@ -11,6 +11,10 @@ class ConfigError(Exception):
     pass
 
 
+class ModelError(ConfigError):
+    """Rejected local model settings or an unavailable model runtime."""
+
+
 class MissingKeyError(ConfigError):
     pass
 

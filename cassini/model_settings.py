@@ -10,7 +10,6 @@ from pathlib import Path
 
 from cassini.config import Config, ProviderConfig, RoleTarget
 from cassini.local_models import PROFILES, ModelError, endpoint, model_id
-from cassini.runtime import _private_database, _private_directory
 
 TABLE = """CREATE TABLE IF NOT EXISTS local_model_settings(
     singleton INTEGER PRIMARY KEY CHECK(singleton=1), document TEXT NOT NULL)"""
@@ -38,7 +37,12 @@ def state(directory: Path, update: Callable[[dict], None] | None = None) -> dict
         if not path.is_file():
             return {}
         with closing(sqlite3.connect(path.absolute().as_uri() + "?mode=ro", uri=True)) as db:
-            return _read(db)
+            document = _read(db)
+        if document:
+            _check_write_location(path)
+        return document
+    from cassini.runtime import _private_database, _private_directory
+
     _private_directory(directory)
     _check_write_location(path)
     with closing(sqlite3.connect(_private_database(path), timeout=5)) as db, db:
@@ -104,7 +108,7 @@ def active(document: dict) -> dict | None:
             raise ValueError
         model_id(selected["model"])
         return selected
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, ModelError):
         raise ModelError("The saved primary model settings are invalid. Run models disconnect to reset.") from None
 
 
