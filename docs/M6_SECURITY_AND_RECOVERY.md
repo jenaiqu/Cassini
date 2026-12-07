@@ -38,3 +38,14 @@ Recorded research findings require a verified M4 attempt and matching job, objec
 Recurring maintenance spends the same two-retry limit and 5- and 10-second backoff used by the scheduler for SQLite contention. A failed scan rolls back findings and the cursor before persisting its retry deadline. Exhaustion disables the recurring task. A diagnostic rejection stops the task without retry. Audit or integrity failures that cannot be classified roll back the enclosing write and surface to the caller. Maintenance findings do not modify evidence.
 
 Resource admission checks freshness after entering the SQLite writer transaction. Native Windows resource samples defer when aggregate CPU would cover only one of multiple processor groups. Windows startup remains protected by the existing privacy and owner-confirmation gates. Diagnostic access probes use the current Windows identity and request existing-object handles without changing ACLs. Run separate probers as the owner and an unrelated unprivileged account before considering an operational privacy adapter.
+
+## Extended campaign defect register
+
+| Severity | Finding | Resolution and evidence |
+| --- | --- | --- |
+| High | Permanent standing-grant loss could leave a linked but unstarted job queued and occupy the mission's admission slot. | On permanent loss, retire the queued job in the scheduler transaction only if it has no attempt. Tests revoke before selection and immediately before claim. Temporary mission suspension and started or uncertain attempts keep their existing handling. |
+| Medium | A conflicting Windows startup value could appear between confirmation and the registry mutation. | Recheck the expected value through the write handle and preserve the conflict. Registration checks paths before resolving and again after confirmation. Linux-compatible tests exercise validation and the conflicting-value branch. The actual Windows registry remains unverified. |
+| Medium | A saved endpoint or insufficiently private POSIX settings could otherwise become a route when starting a new chat. | Validate saved endpoints against the numeric loopback policy and check populated settings storage before applying them. Tests verify zero requests after unsafe saved configuration. Model settings contain identifiers and status, with no persisted model-test prompt or response. |
+| Low | Eager Model Manager imports increased CLI startup cost. | Defer imports to the relevant commands. See the paired measurements in [M6 performance](M6_PERFORMANCE.md). |
+
+The Windows checks are conservative input and path validation. Effective ACLs, protection of ancestor paths, local console ownership, and actual worker termination and reservation behavior require native acceptance. Existing gates remain enforced.

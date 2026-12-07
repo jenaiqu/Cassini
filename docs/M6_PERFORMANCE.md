@@ -27,3 +27,14 @@ The existing 20 ms CPU counter sampling interval accounts for most of the empty-
 `python -m tools.m6_campaign_bench` measures a new disposable research-and-maintenance workload. One-target maintenance took 25.145 / 26.250 ms. A tick and report after reopening took 24.207 / 25.729 ms, excluding runtime and lease startup. The distribution of per-run checkpoint medians was 2.390 / 3.750 ms. The complete 13-run harness used 0.946 process CPU seconds and ended at 24,312 KiB RSS. Both fixtures made zero provider calls.
 
 These measurements cover bounded local work. Idle-process CPU, sustained interactive latency, query-count distributions, large queues, Windows performance and live-model latency remain unmeasured.
+
+## Local Model Manager and CLI startup
+
+Paired `python -m cassini version` and `status` runs used the same Linux environment with a disposable data directory, an absent TOML file, 11 interleaved measurements and two warmups. Times are median / nearest-rank p95 in milliseconds.
+
+| Path | 384f15c | Final campaign |
+| --- | --- | --- |
+| Version | 77.85 / 105.00 | 78.77 / 111.68 |
+| Status | 107.44 / 120.72 | 110.51 / 135.67 |
+
+An earlier paired run found a 114.37 ms version median against an 81.75 ms baseline because parsing eagerly loaded inference and model-management code. Moving those imports into the commands that use them restored a comparable startup median. The final sample is small and the observed tail timings vary. The fixture emitted zero inference requests. Real Windows timing, model throughput and idle memory pressure remain unmeasured.

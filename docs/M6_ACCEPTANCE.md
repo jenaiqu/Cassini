@@ -108,3 +108,22 @@ Research remains local and exact-scope. Discovery opens a single bounded evidenc
 [Performance](M6_PERFORMANCE.md) · [Windows procedure](M6_OPERATIONS.md#final-campaign-commands) · [Recovery safeguards](M6_SECURITY_AND_RECOVERY.md#final-integration-safeguards)
 
 **M6 PARTIALLY COMPLETED — REMAINING WORK DOCUMENTED**
+
+## Extended campaign and local Model Manager from 384f15c
+
+| Checkpoint | Verified evidence |
+| --- | --- |
+| `acc72cf` | Connected to deterministic Ollama and llama.cpp loopback services. Verified installed model discovery, activation and explicit inference, profiles, confirmed Ollama residency, durable switching, rollback and in-flight request pinning. Registered GGUF files by path, streamed a checksum, detected missing files and rejected truncated input. |
+| `0cbcd72` | Tightened Windows startup path checks and protected conflicting registry values during an update. Registry operations exercised through mocks on Linux. |
+| `cb9b767` | Reclaimed mission capacity after permanent grant loss by cancelling linked, unstarted jobs without an attempt. Tests covered loss at selection and immediately before claim. |
+| `83f18e7` | Refused unsafe saved model endpoints and non-private POSIX settings before routing, rejected remote Windows GGUF path syntax and restored the lightweight CLI startup path. |
+
+The manager adapts the existing gateway and stores local selection metadata in the usage database. It preserves the legacy configuration for other roles and restores the legacy chat routing on disconnect. GGUF metadata identifies a file and records an operator-declared association. It supplies no proof of the server's loaded file bytes or model compatibility. Runtime installation and managed process launch remain gated.
+
+The baseline on Linux was 780 passed and 6 skipped. The final run was **797 passed, 6 skipped in 29.67s**. The skips required native Windows telemetry, ACL, registry, writer-death and isolated restore or unrelated-identity access tests. Ruff, both size checks, compilation, disposable CLI smoke, and 99 protected baseline comparisons passed. Migration, backup/restore, concurrency and authorization checks ran in the full suite. Neither local service responded on its default port here, and no live model inference or native Windows validation was performed.
+
+The next release dependency is the documented Windows workstation drill and owner-approved live 6B+ inference evaluation. Broader local research automation and external acquisition stay outside the verified scope. Stage 3 remains disabled. M7 production implementation has not begun.
+
+[PowerShell model setup](M3_LOCAL_MODEL.md#connect-a-local-model-from-powershell) · [Defect register](M6_SECURITY_AND_RECOVERY.md#extended-campaign-defect-register) · [Performance](M6_PERFORMANCE.md#local-model-manager-and-cli-startup) · [M7 dependencies](M6_IMPLEMENTATION_PLAN.md#m7-handoff-dependencies)
+
+**M6 PARTIALLY COMPLETED — REMAINING WORK DOCUMENTED**

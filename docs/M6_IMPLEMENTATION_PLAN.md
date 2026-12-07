@@ -20,3 +20,14 @@ Checkpoint A–B after migration, authority and lease tests, C–E after resourc
 ## M6/M7 boundary
 
 M6 should prove explicit-owner-started background coordination, one trusted executor, local research with bounded slices, safe maintenance diagnosis, failure recovery and reproducible synthetic evaluation. M7 handles broader integration and workstation acceptance, including actual Windows permissions and restore, measured 6B-or-larger inference under competing load, and operator rollout. Enable unattended host startup only after platform verification, demonstrated cancellation and resource limits, restore with stale authority rejected, and an owner-approved deployment policy. New external capabilities and isolation for software experiments remain separately commissioned. Prism, mobile access and production self-modification require their own scope.
+
+## M7 handoff dependencies
+
+| Capability | Current evidence and acceptance dependency |
+| --- | --- |
+| Local inference and conversations | CLI discovery, selection, switching, profiles, audit and failure recovery verified against deterministic loopback services. Verify a real 6B+ model with the existing evaluator and a resumed disposable conversation. [Model guide](M3_LOCAL_MODEL.md) |
+| Knowledge, missions, research and background | Local scoped discovery, verified receipts, maintenance, bounded retry, cancellation and recovery verified. Retain the existing exact-scope controls. External acquisition and more general planning remain separate. [M6 acceptance](M6_ACCEPTANCE.md) |
+| Workstation privacy, startup and restore | Disposable Windows tests are prepared. Verify effective access under separate identities, actual registry and sign-in behavior, all-store restore and worker lifecycle before enabling deployment. [Windows procedure](M6_OPERATIONS.md#final-campaign-commands) |
+| Execution and release | Keep Stage 3 disabled and use the current M4 authorization boundary. Require clean protected-file comparison, the regression suite, platform evidence and an explicit owner deployment decision before unattended rollout. |
+
+The next assignment is the documented disposable Windows acceptance drill and approved 6B+ inference evaluation. M7 production implementation remains separately commissioned.
