@@ -82,7 +82,21 @@ def cancel_unstarted(db, job: str | None) -> None:
         transition(db,job,"cancelled")
 
 
+def retire_if_authority_ended(db, row, now: int) -> bool:
+    """Release a definitively unstarted job after permanent grant loss."""
+    authority = db.execute("""SELECT m.state,g.expires,g.revoked FROM m5_mission m
+        JOIN m5_grant g ON g.mission=m.id WHERE m.id=? AND g.id=?""",
+        (row["mission"], row["grant_id"])).fetchone()
+    ended = (not authority or authority["state"] == "revoked"
+             or authority["revoked"] is not None or authority["expires"] <= now)
+    if ended:
+        cancel_unstarted(db, row["job"])
+    return ended
+
+
 def retry_after_contention(db, row, now: int) -> tuple[str, str]:
+    if retire_if_authority_ended(db, row, now):
+        return "blocked", "authority_ended"
     remaining = row["remaining"]
     if remaining <= 0:
         cancel_unstarted(db,row["job"])

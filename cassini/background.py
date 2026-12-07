@@ -8,7 +8,8 @@ from cassini.background_maintenance import maintain
 from cassini.background_research import progress
 from cassini.background_resources import MAX_TELEMETRY_AGE, reserve, resource_ready
 from cassini.background_store import (
-    MAX_RECOVERY_RETRIES, audit, cancel_unstarted, control, failed_without_effect, install, retry_after_contention, schedule,
+    MAX_RECOVERY_RETRIES, audit, cancel_unstarted, control, failed_without_effect, install, retire_if_authority_ended,
+    retry_after_contention, schedule,
 )
 from cassini.knowledge_types import KnowledgeError, screened
 from cassini.mission_followup import repair_in_transaction
@@ -208,20 +209,27 @@ class Background:
             if row["state"] == "claimed" and failed_without_effect(db,row["job"]):
                 self._record(db,row,*retry_after_contention(db,row,now))
                 return None
-            db.execute("SAVEPOINT background_admission")
-            try:
-                job = self._admit(db,row,fence)
-            except (KnowledgeError, sqlite3.Error) as exc:
-                retryable = transient_contention(exc)
-                if not retryable and not isinstance(exc, KnowledgeError):
-                    raise
-                db.execute("ROLLBACK TO background_admission")
-                db.execute("RELEASE background_admission")
-                outcome = retry_after_contention(db,row,now) if retryable else ("blocked","admission_rejected")
-                self._record(db,row,*outcome)
-                return None
+            return self._link(db, row, fence, now)
+
+    def _link(self, db, row, fence, now):
+        db.execute("SAVEPOINT background_admission")
+        try:
+            job = self._admit(db,row,fence)
+        except (KnowledgeError, sqlite3.Error) as exc:
+            retryable = transient_contention(exc)
+            if not retryable and not isinstance(exc, KnowledgeError):
+                raise
+            db.execute("ROLLBACK TO background_admission")
             db.execute("RELEASE background_admission")
-            return row,job
+            if retryable:
+                outcome = retry_after_contention(db,row,now)
+            else:
+                retire_if_authority_ended(db,row,now)
+                outcome = "blocked","admission_rejected"
+            self._record(db,row,*outcome)
+            return None
+        db.execute("RELEASE background_admission")
+        return row,job
 
     def tick(self, fence: tuple[str,int]) -> dict | None:
         # A foreground interaction using this runtime already has the lock.
@@ -258,6 +266,8 @@ class Background:
                           AND NOT EXISTS(SELECT 1 FROM op_attempt WHERE job=?)""", (job,job)).fetchone()
         )):
             self._record(db,row,*retry_after_contention(db,row,int(time.time())))
+        elif state == "blocked" and retire_if_authority_ended(db, row, int(time.time())):
+            self._record(db,row,state,"authority_ended")
         else:
             self._record(db,row,state,"verified" if state == "completed" else "inspect_attempt")
 
