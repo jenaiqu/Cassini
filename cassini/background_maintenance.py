@@ -97,6 +97,10 @@ def _provenance(row):
 def _references(db, project, entity, revision):
     broken = limited = False
     for local, local_rev, remote, remote_rev in (("source", "sr", "target", "tr"), ("target", "tr", "source", "sr")):
+        # A reference beyond this entity's current revision cannot be historical.
+        future = db.execute(f"""SELECT 1 FROM kw_edge
+            WHERE {local}=? AND {local_rev}>? LIMIT 1""", (entity, revision)).fetchone()
+        broken |= future is not None
         # Column names come from the fixed pairs above; both lookups use revision indexes.
         rows = db.execute(f"""SELECT edge.project,r.seq FROM (
             SELECT project,{remote},{remote_rev} FROM kw_edge

@@ -66,6 +66,10 @@ class Telemetry:
 
 def _cpu_counters() -> tuple[int, int] | None:
     try:
+        if os.name == "nt":
+            from cassini.windows_resources import cpu_counters
+
+            return cpu_counters()
         with Path("/proc/stat").open(encoding="ascii") as stream:
             name, *fields = stream.readline().split()
         if name != "cpu" or len(fields) < 8:
@@ -94,6 +98,10 @@ def _cpu_percent() -> float | None:
 
 def _available_memory() -> int | None:
     try:
+        if os.name == "nt":
+            from cassini.windows_resources import available_memory
+
+            return available_memory()
         with Path("/proc/meminfo").open(encoding="ascii") as stream:
             for line in stream:
                 if line.startswith("MemAvailable:"):

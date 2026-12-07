@@ -1,4 +1,4 @@
-"""Explicit per-user Linux desktop registration. Other hosts fail closed."""
+"""Owner-confirmed per-user startup registration."""
 import hashlib
 import os
 import re
@@ -44,11 +44,25 @@ def _state(path, expected):
 
 
 def native(service, config: Path, action: str) -> dict:
+    if sys.platform == "win32":
+        from cassini import windows_startup as windows
+
+        name, expected = windows.registration(service.ops.store.path.parent, config)
+        with windows.registry() as reg:
+            return _update(service, action, f"HKCU\\{windows.RUN_KEY}\\{name}",
+                           lambda: windows.state(reg, name, expected),
+                           lambda wanted: windows.change(reg, name, expected, wanted))
     path, expected = _registration(service,config)
+    return _update(service, action, str(path), lambda: _state(path, expected),
+                   lambda wanted: _desktop_change(path, expected, wanted),
+                   lambda: _owner_directories(path))
+
+
+def _update(service, action, name, read_state, change, check_path=lambda: None):
     if action != "startup-status":
         require_private(service.ops.store)
-        _owner_directories(path)
-    state = _state(path,expected)
+        check_path()
+    state = read_state()
     if action == "startup-status":
         return dict(state=state,automatic=bool(service.status()["automatic"]))
     wanted = "registered" if action == "install-startup" else "absent"
@@ -58,20 +72,25 @@ def native(service, config: Path, action: str) -> dict:
         raise OperationError("A different startup entry already occupies this location.")
     if wanted == "registered" and not service.status()["automatic"]:
         raise OperationError("Enable Quasar automatic launch before installing a startup entry.")
-    if not confirm_terminal(dict(path=str(path),action=action), "Review per-user desktop startup change"):
+    if not confirm_terminal(dict(path=name,action=action), "Review per-user startup change"):
         raise OperationError("Owner declined startup registration change.")
-    _owner_directories(path)
+    require_private(service.ops.store)
+    check_path()
     if wanted == "registered" and not service.status()["automatic"]:
         raise OperationError("Automatic launch approval changed.")
-    if _state(path,expected) != state:
+    if read_state() != state:
         raise OperationError("Startup entry changed during confirmation.")
+    change(wanted)
+    if read_state() != wanted:
+        raise OperationError("Startup registration verification failed.")
+    return dict(state=wanted)
+
+
+def _desktop_change(path, expected, wanted):
     if wanted == "absent":
         path.unlink()
     else:
-        _write(path,expected)
-    if _state(path,expected) != wanted:
-        raise OperationError("Startup registration verification failed.")
-    return dict(state=wanted)
+        _write(path, expected)
 
 
 def _owner_directories(path):
