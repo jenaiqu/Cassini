@@ -56,6 +56,10 @@ def _research_parsers(sub):
     for name in ("project","mission","grant","objective"):
         action.add_argument(name)
     action.add_argument("--duration",type=int,default=300)
+    discovery = sub.add_parser("research-discover")
+    for name in ("project", "mission", "grant", "request"):
+        discovery.add_argument(name)
+    discovery.add_argument("--duration", type=int, default=300)
     for name in ("research-status","research-cancel"):
         status = sub.add_parser(name)
         status.add_argument("project")
@@ -104,6 +108,8 @@ def _extension(service,args):
         return maintenance_control(service,args.project,args.key,args.grant,enabled=args.action=="maintenance-enable")
     if args.action == "research":
         return background_research.start(service,args.project,args.mission,args.grant,args.objective,args.duration)
+    if args.action == "research-discover":
+        return background_research.discover(service,args.project,args.mission,args.grant,args.request,args.duration)
     if args.action == "research-status":
         return background_research.inspect(service,args.project,args.key)
     if args.action == "research-cancel":

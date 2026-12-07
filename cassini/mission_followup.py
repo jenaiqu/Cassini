@@ -58,25 +58,29 @@ def discover(service, project: str, key: str, grant: str, request: str) -> dict:
     with service.ops.store.transaction() as db:
         row = mission(db, service.ops, key, project)
         valid_grant(db, row, grant)
-        extension(db)
-        prior = db.execute("""SELECT o.id,o.rationale FROM m5_objective o WHERE o.mission=?
-                              AND o.request=? AND o.ordinal=-1""", (key, request)).fetchone()
-        if prior:
-            if not prior["rationale"].startswith("Inspect unresolved evidence "):
-                raise OperationError("Conflicting objective request identity.")
-            return dict(id=prior["id"], replay=True)
-        candidate = _candidate(service, db, row)
-        if candidate is None:
-            return dict(state="no_new_gap")
-        _, _, rationale, entry, basis = candidate
-        if db.execute("SELECT count(*) FROM m5_objective WHERE mission=?", (key,)).fetchone()[0]+2 > MAX_OBJECTIVES:
-            raise OperationError("Mission graph capacity reached.")
-        root = _insert(db, key, None, grant, request, -1, rationale, None)
-        child = _insert(db, key, root, grant, request, 0, rationale, entry)
-        db.execute("INSERT INTO m5_basis VALUES(?,1,?)", (child, encoded(dict(basis, dependencies={}))))
-        record(db, key, "evidence_objective_discovered", root)
-        return dict(id=root, child=child, source=basis, replay=False)
+        return discover_in_transaction(service, db, row, grant, request)
 
+
+def discover_in_transaction(service, db, row, grant: str, request: str) -> dict:
+    key = row["id"]
+    extension(db)
+    prior = db.execute("""SELECT o.id,o.rationale FROM m5_objective o WHERE o.mission=?
+                          AND o.request=? AND o.ordinal=-1""", (key, request)).fetchone()
+    if prior:
+        if not prior["rationale"].startswith("Inspect unresolved evidence "):
+            raise OperationError("Conflicting objective request identity.")
+        return dict(id=prior["id"], replay=True)
+    candidate = _candidate(service, db, row)
+    if candidate is None:
+        return dict(state="no_new_gap")
+    _, _, rationale, entry, basis = candidate
+    if db.execute("SELECT count(*) FROM m5_objective WHERE mission=?", (key,)).fetchone()[0]+2 > MAX_OBJECTIVES:
+        raise OperationError("Mission graph capacity reached.")
+    root = _insert(db, key, None, grant, request, -1, rationale, None)
+    child = _insert(db, key, root, grant, request, 0, rationale, entry)
+    db.execute("INSERT INTO m5_basis VALUES(?,1,?)", (child, encoded(dict(basis, dependencies={}))))
+    record(db, key, "evidence_objective_discovered", root)
+    return dict(id=root, child=child, source=basis, replay=False)
 
 def _disposition(db, objective, version):
     return db.execute("""SELECT j.id,j.state,j.binding,a.disposition FROM m5_job l
