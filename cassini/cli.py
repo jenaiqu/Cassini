@@ -12,6 +12,8 @@ from cassini import __version__
 from cassini.brain_contracts import BrainError
 from cassini.config import Config, ConfigError, load_config
 from cassini.knowledge_types import KnowledgeError
+from cassini.local_models import ModelError
+from cassini.model_settings import active, effective_config, profile_settings, state
 from cassini.runtime_contracts import Interaction, Outcome, RuntimeError
 
 if TYPE_CHECKING:
@@ -21,7 +23,7 @@ if TYPE_CHECKING:
 def _generation(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--role", default="chat")
     parser.add_argument("--project")
-    parser.add_argument("--max-tokens", type=int, default=256)
+    parser.add_argument("--max-tokens", type=int)
 
 
 def _memory_options(commands: argparse.ArgumentParser) -> None:
@@ -73,8 +75,9 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("background", add_help=False, help="Manage local background work")
     commands.add_parser("ops", add_help=False, help="Local operational jobs and approvals")
     commands.add_parser("knowledge", add_help=False, help="Inspect and maintain structured knowledge")
-    models = commands.add_parser("models", help="Inspect configured model targets")
-    models.add_subparsers(dest="action", required=True).add_parser("list")
+    from cassini.model_cli import arguments as model_arguments
+
+    model_arguments(commands.add_parser("models", help="Connect and manage local models"))
     commands.add_parser("status", help="Show local runtime status")
     commands.add_parser("diagnostics", help="Show runtime and database information")
     commands.add_parser("version", help="Print the application version")
@@ -142,7 +145,7 @@ def _emit(result: Outcome) -> int:
 
 
 def _interaction(args: argparse.Namespace, text: str) -> Interaction:
-    return Interaction(text, args.role, args.conversation, args.project, args.max_tokens)
+    return Interaction(text, args.role, args.conversation, args.project, args.max_tokens, args.temperature)
 
 
 def _chat(runtime: Quasar, args: argparse.Namespace) -> int:
@@ -234,22 +237,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Quasar {__version__}")
         return 0
     try:
-        needs_config = args.command in {"ask", "chat", "models", "status", "diagnostics", "knowledge", "ops", "mission", "background"} or (
-            getattr(args, "action", None) == "resume"
-        )
-        config = load_config(args.config) if needs_config and args.config.exists() else None
-        if args.command == "models":
-            return _models(config)
-        from cassini.runtime import Quasar
-
-        with Quasar(args.data_dir, config) as runtime:
-            return _dispatch(runtime, args)
+        return _run(args)
     except KeyboardInterrupt:
         print("Interrupted.", file=sys.stderr)
         return 130
     except RuntimeError as exc:
         print(str(exc), file=sys.stderr)
-    except KnowledgeError as exc:
+    except (KnowledgeError, ModelError) as exc:
         print(str(exc), file=sys.stderr)
     except ConfigError:
         print("Could not load the model configuration.", file=sys.stderr)
@@ -258,3 +252,36 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, sqlite3.Error, ValueError):
         print("Could not complete the local operation. Check the input and data directory.", file=sys.stderr)
     return 1
+
+
+def _run(args: argparse.Namespace) -> int:
+    needs_config = args.command in {"ask", "chat", "models", "status", "diagnostics", "knowledge", "ops", "mission", "background"} or (
+        getattr(args, "action", None) == "resume"
+    )
+    config_error = False
+    try:
+        config = load_config(args.config) if needs_config and args.config.exists() else None
+    except ConfigError:
+        if args.command != "models" or args.action != "status":
+            raise
+        config, config_error = None, True
+    if args.command == "models" and args.action != "list":
+        from cassini.model_cli import command
+
+        result = command(args, args.data_dir, config)
+        if config_error:
+            result["legacy_configuration_error"] = "Could not load the provider configuration."
+        _json(result)
+        return int(result.get("state") in ("failed", "configuration_error") or bool(result.get("ledger_errors")))
+    selected = active(state(args.data_dir)) if needs_config else None
+    config = effective_config(config, selected)
+    if args.command == "models":
+        return _models(config)
+    if hasattr(args, "max_tokens"):
+        _, tokens, args.temperature = profile_settings(selected) if selected and args.role == "chat" else (0, 256, None)
+        if args.max_tokens is None:
+            args.max_tokens = tokens
+    from cassini.runtime import Quasar
+
+    with Quasar(args.data_dir, config) as runtime:
+        return _dispatch(runtime, args)

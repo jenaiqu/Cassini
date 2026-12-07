@@ -36,9 +36,10 @@ def _check_response_size(body: bytes) -> None:
 
 
 def urllib_transport_with_headers(
-    url: str, headers: Mapping[str, str], body: bytes, timeout: float
+    url: str, headers: Mapping[str, str], body: bytes | None, timeout: float, *,
+    method: str = "POST",
 ) -> tuple[int, bytes, dict[str, str]]:
-    request = Request(url, data=body, headers=dict(headers), method="POST")
+    request = Request(url, data=body, headers=dict(headers), method=method)
     try:
         response = _opener(url).open(request, timeout=timeout)
     except HTTPError as error:
