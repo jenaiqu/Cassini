@@ -1,29 +1,33 @@
 ## Done
 
-Continued on local `main` from `2d6b2c6`. Implementation checkpoint `22e58f2` adds Windows CPU and memory readers, a per-user startup registry adapter, read-only ACL diagnostics and disposable three-store recovery tests. The pass also fixes a directional maintenance gap for references to nonexistent future revisions. The final commit is this documentation checkpoint. The working tree is clean.
+Verified clean local `main` at `0c7d037`, with 775 tests passed and 2 Windows tests skipped at the starting checkpoint.
 
-[Acceptance](docs/M6_ACCEPTANCE.md) · [Workstation procedure](docs/M6_OPERATIONS.md#windows-workstation-acceptance)
+- `93c173f` connects M5 gap discovery to transactional research startup and adds a verified M4 receipt report. It adds recurring maintenance checks for contradictions and stale references, with cursor rollback and persistent bounded recovery.
+- `058b787` adds Windows acceptance tests for disposable registry state, SQLite process-death recovery, private restores, sidecars and effective access. It rejects partial Windows CPU readings and checks telemetry freshness after acquiring the writer transaction.
+- This documentation checkpoint records the final campaign disposition. The local working tree is clean.
+
+[Acceptance](docs/M6_ACCEPTANCE.md) · [Performance](docs/M6_PERFORMANCE.md) · [Workstation procedure](docs/M6_OPERATIONS.md#final-campaign-commands)
 
 ## Blocked
 
-This environment was Linux. Zero Windows integration tests ran. Actual startup registration, local Windows owner confirmation, effective ACL and inheritance checks, protected restore and Windows worker termination and reservation cleanup are pending. The existing Windows privacy and owner-consent gates remain enforced. Stage 3 remains disabled.
+No native Windows tests ran. Production Windows owner consent, filesystem enforcement, sign-in behavior and worker execution remain gated. Native restore and reservation recovery, effective access under a second account and live 6B+ evaluation remain open. Discovery uses approved local evidence. Broader autonomous research and external acquisition remain outside the verified scope.
 
 ## Test result
 
 ```text
-49 passed, 2 skipped in 4.96s
-775 passed, 2 skipped in 28.28s
+775 passed, 2 skipped in 23.35s
+780 passed, 6 skipped in 23.82s
 All checks passed!
 ```
 
-The skipped tests require native Windows kernel telemetry and ACL calls. Both size checks, compilation, disposable CLI smoke and diff checks passed. All 95 protected baseline files matched byte for byte, including frozen contracts and existing tests and specs.
+The final run included migration, concurrency, authorization, recovery and restore regressions. Ruff, both size checks, compilation, disposable CLI smoke and diff checks passed. All 97 protected baseline files matched byte for byte.
 
 ## Deviations
 
-Registry changes were exercised only through an in-memory fake. The ACL diagnostic inspects explicit paths and does not provision or alter their ACLs. The backup and restore workflow exists in disposable test fixtures. Linux storage checks establish neither Windows protection nor Windows worker recovery.
+Windows tests were prepared for a disposable native host. Linux exercised the existing Windows mocks and the portable SQLite restore drill. The Windows access probe does not provision ACLs. End-to-end Windows worker and sign-in validation require the existing deployment gates to be resolved. Paired benchmarks measure local synthetic workloads with zero provider calls.
 
 ## Questions for the architect
 
-Use a disposable Windows account to verify the startup and console trust boundary, inspect effective access from a second account, and drill three-store restore and worker termination before provisioning production startup or removing existing gates. Live 6B+ evaluation remains open.
+Run the documented Windows procedure on a disposable host and review Windows ACL, owner and process-lock evidence before enabling the worker. Then schedule the approved live 6B+ evaluation. Stage 3 remains disabled and M7 was not started.
 
 **M6 PARTIALLY COMPLETED — REMAINING WORK DOCUMENTED**

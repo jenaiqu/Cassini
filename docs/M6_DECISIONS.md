@@ -31,3 +31,9 @@ The first implementation can proceed under existing local authority once commiss
 - Shared POSIX kernel locks reserve each active slice against interactive chat and extraction in the same data directory. This complements existing durable worker fencing. Provider calls from other runtimes or directories share no reservation.
 - Recurring maintenance uses the existing coordinator and exact granted evidence IDs. Foreground or scheduled reads remain distinct from any knowledge correction.
 - M6-02 retains typed arithmetic receipt verification. Stage 3 remains under the separate approval and isolation decision.
+
+## Final integration evidence
+
+- Research discovery reuses M5 exact-scope selection, and research reports reuse M4 verification receipts. Neither confers additional authority.
+- Recurring diagnostics use the existing scheduler and persistent retry policy. The findings remain reviewable and read-only with respect to Knowledge Web records.
+- Windows adapter tests can use a disposable registry key outside startup. Effective access acceptance requires a second account and native observation. The startup and worker authority matrix remains unchanged.

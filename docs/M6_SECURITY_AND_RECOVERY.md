@@ -30,3 +30,11 @@ Audit bounded metadata including owner, node, scope, objective, lease epoch, gra
 The background epoch remains the authority gate. POSIX resource reservations add process-lifetime coordination without conveying an execution permit. Kernel lock release on process exit is independent of database lease expiry. Linux desktop registration is separate from the local startup opt-in and uses an owner-confirmed per-user entry. The unsupported Windows path remains disabled.
 
 Research checkpoints reference M4 job IDs and versions. If the scheduler dies after verification but before updating the research checkpoint, the next tick reads the original receipt. The changed-evidence regression reclaims a queued read, cancels its old unstarted job and atomically inserts a repaired revision and linked replacement. It preserves the completed calculation. Changes after binding can still stop a claim. Unknown attempts remain held for M4 reconciliation.
+
+## Final integration safeguards
+
+Recorded research findings require a verified M4 attempt and matching job, objective revision, mission, project and owner. Evidence findings report the recorded entity revision and reference count. The report does not establish the underlying claim. Discovery and session creation commit together, so failed audit writes do not leave runnable discovered work behind.
+
+Recurring maintenance spends the same two-retry limit and 5- and 10-second backoff used by the scheduler for SQLite contention. A failed scan rolls back findings and the cursor before persisting its retry deadline. Exhaustion disables the recurring task. A diagnostic rejection stops the task without retry. Audit or integrity failures that cannot be classified roll back the enclosing write and surface to the caller. Maintenance findings do not modify evidence.
+
+Resource admission checks freshness after entering the SQLite writer transaction. Native Windows resource samples defer when aggregate CPU would cover only one of multiple processor groups. Windows startup remains protected by the existing privacy and owner-confirmation gates. Diagnostic access probes use the current Windows identity and request existing-object handles without changing ACLs. Run separate probers as the owner and an unrelated unprivileged account before considering an operational privacy adapter.

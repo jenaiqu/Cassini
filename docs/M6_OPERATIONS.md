@@ -42,3 +42,17 @@ Keep deployment gated. On a disposable Windows account, run `python -m pytest -q
 Use `cassini.windows_storage.private_path` with the expected operator SID to inspect each disposable directory and file. The diagnostic accepts only ordinary allow entries for the expected owner, SYSTEM and local Administrators and requires a protected DACL on the inspected directory. Independently confirm effective access denial from an unrelated account. Inspect the persistent databases, live SQLite sidecars, backup and restore outputs, provider credential locations and temporary files while they exist. Use synthetic credentials and record access outcomes without copying credential contents.
 
 For the restore drill, close writers across all three stores before backup, record snapshot checksums and restore into a new private destination. Run SQLite integrity and foreign-key checks before opening the copy for inspection. Compare checkpoints, receipts and audit, and arrange fresh authority only after reconciling uncertain attempts. Follow the same pattern for process termination at job linkage and claim after the Windows reservation and privacy gates have been validated. Production startup settings and the working database are outside the fixture.
+
+### Final campaign commands
+
+On an authorized private local profile, run `quasar background research-discover PROJECT MISSION GRANT REQUEST` to discover one unresolved issue within approved evidence. Use a stable request ID for replay. To run a prebuilt multi-step objective, use `quasar background research PROJECT MISSION GRANT OBJECTIVE`. `research-status PROJECT SESSION` reports verified observations and their receipts. Entity revisions and reference counts describe recorded evidence. They do not validate the claim itself.
+
+On a disposable Windows host, run the following from the checkout. Record the Windows build, Python and SQLite versions, the run identity and test outcomes.
+
+```powershell
+python -m pytest -q tests/test_windows_platform.py tests/test_windows_recovery_drill.py tests/test_windows_acceptance_campaign.py -rs
+```
+
+For `test_native_private_restore_and_live_sidecars`, set `QUASAR_WINDOWS_DISPOSABLE_ROOT` to an already-provisioned private test directory and `QUASAR_WINDOWS_OWNER_SID` to the disposable owner SID. Confirm the root is local and contains no production data. For `test_native_unrelated_identity_is_denied`, have the authorized test operator set `QUASAR_WINDOWS_DENIED_FIXTURE` to an absolute, existing synthetic file under the disposable root and run that single test under an unrelated unprivileged local account. Repeat for representative database, configuration and backup fixtures, and for a sidecar while it exists. Record missing paths and sharing errors separately from access denial.
+
+The registry test creates and removes only a random disposable key outside the Windows Run path. The Windows process test terminates its own fixture with an open SQLite write transaction. A separate, owner-approved workstation drill is still needed for actual sign-in startup, worker fencing and grant continuity after restore, and cross-process resource reservation cleanup. Leave deployment gated until that evidence is reviewed.

@@ -87,3 +87,24 @@ Implementation checkpoint `22e58f2`. This pass ran on Linux. The Windows kernel 
 A regression run exposed a maintenance gap for relationships that point to a revision beyond the inspected entity's current revision. A bounded lookup now detects that corruption from either direction. Existing tests and frozen contracts were preserved.
 
 **M6 PARTIALLY COMPLETED — REMAINING WORK DOCUMENTED**
+
+## Final implementation and integration campaign from 0c7d037
+
+| Scenario | Executed evidence |
+| --- | --- |
+| A · Research | M5 discovery selected an unresolved in-scope claim and created its session atomically. After restart, the report recovered one verified M4 evidence receipt with exact entity and revision, zero recorded references and no claim verification. Existing multi-step fixtures completed dependent arithmetic and evidence reads. |
+| B · Changed evidence | Existing interrupted queued-read regression passed. The scheduler cancelled invalid unstarted work, kept the completed calculation and verified the revised evidence read. |
+| C · Authority interruption | Revocation, grant expiry, stale epochs and cancellation denied new execution. Completed receipts survived. Discovery with a revoked grant failed. |
+| D · Contention | POSIX process death released a competing reservation, and queued work resumed. A new regression deferred admission when resource measurements aged before the lease was renewed. |
+| E · Maintenance | Existing restart and cancellation fixtures passed. New tests identified a contradiction candidate and a relationship pinned to an older endpoint revision without changing the evidence. |
+| F · Exhaustion | Scheduler and recurring maintenance tests verified durable backoff and exhaustion. Maintenance resumed its retry budget after reopening, tried at 0, 5 and 15 seconds, and rolled back scan results before recording each failure. Uncertain M4 attempts remained subject to reconciliation. |
+
+Implementation checkpoints are `93c173f` and `058b787`. Starting baseline reconfirmed at 775 passed and 2 skipped. Final Linux regression was **780 passed, 6 skipped in 23.82s**. Ruff, compilation, both size checks, CLI smoke and 97 byte-for-byte protected baseline comparisons passed. The full suite included migration rollback, restore, concurrency and security regressions.
+
+Windows native tests executed: zero. The six skips cover kernel telemetry, filesystem descriptor readback, isolated registry readback, process termination during a SQLite write, private restore and sidecars, and effective access denial from an unrelated identity. Existing mocked Windows cases passed on Linux. Native enforcement of owner and ancestor protections, protected credentials and temporary artifacts, actual sign-in, worker reservation and restore authority continuity remain gated. No production startup or database was used.
+
+Research remains local and exact-scope. Discovery opens a single bounded evidence objective and existing M5 graphs provide the multi-step path. Broad autonomous planning, external evidence acquisition, real-model verification and deployment readiness remain open. Stage 3 is disabled. The M7 handoff depends on a reviewed Windows workstation drill and authorized live 6B+ evaluation. M7 remains separately commissioned.
+
+[Performance](M6_PERFORMANCE.md) · [Windows procedure](M6_OPERATIONS.md#final-campaign-commands) · [Recovery safeguards](M6_SECURITY_AND_RECOVERY.md#final-integration-safeguards)
+
+**M6 PARTIALLY COMPLETED — REMAINING WORK DOCUMENTED**
