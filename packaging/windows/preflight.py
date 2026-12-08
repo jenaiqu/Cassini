@@ -63,7 +63,7 @@ def main() -> None:
     root = Path.cwd()
     if (sys.platform != "win32" or sys.maxsize <= 2**32 or sys.version_info[:2] != (3, 12)
             or platform.machine().lower() not in ("amd64", "x86_64")):
-        raise SystemExit("Use Windows 11 x64 and Python 3.12 x64 with Tcl/Tk on the build host.")
+        raise SystemExit("Use a Windows x64 build host and Python 3.12 x64 with Tcl/Tk on the build host.")
     try:
         import tkinter
     except ImportError:

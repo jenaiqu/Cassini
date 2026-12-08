@@ -5,12 +5,12 @@
 ## Download a compiled Windows test installer
 
 1. Open the repository’s **Actions** tab and select **SKEVRO Windows installer (test)**.
-2. Open the successful run for the intended commit. In **Artifacts**, download `SKEVRO-0.0.1-Windows-x64-TEST-<commit>`.
+2. Open the successful run for the intended commit. In **Artifacts**, download `SKEVRO-0.0.1-Windows-10-11-x64-TEST-<commit>`.
 3. Extract the artifact ZIP. It contains the compiled `SKEVRO-0.0.1-Setup.exe` and `SHA256SUMS.txt`.
 4. Verify the file’s SHA-256 matches the checksum and the value in the run summary, then run the installer.
 5. Keep the desktop shortcut option selected and launch **SKEVRO** from the shortcut or Start menu.
 
-The installed app bundles Python and Tcl/Tk. It requires no local compiler, development environment, or cloud account. The installer includes no model downloads. The acceptance installer is unsigned and Windows SmartScreen may warn about it. Keep Windows protections enabled and follow your device’s policy.
+The test installer targets Windows 10 22H2 (build 19045) and later on compatible x64 systems. Run `winver` to check your Windows version. The installed app bundles Python and Tcl/Tk. It requires no local compiler, development environment, or cloud account. The installer includes no model downloads. The acceptance installer is unsigned and Windows SmartScreen may warn about it. Keep Windows protections enabled and follow your device’s policy.
 
 ### Trigger or promote a build
 
@@ -18,7 +18,7 @@ A repository writer must first publish the workflow on the default branch with t
 
 To promote a verified artifact, an authorized maintainer should complete the Windows acceptance checklist, create a GitHub Release for the exact tested commit, attach the verified installer and checksum, describe its acceptance and signing status, and explicitly publish the release. If the installer is signed after the test run, verify the signature, regenerate its checksum and retest the signed file before publishing.
 
-CI is configured to run applicable tests, install and uninstall silently on the disposable runner, check shortcuts and profile retention, and exercise bundled Tcl, SQLite FTS5 and Core initialization with Python removed from the executable search path. Installer and uninstall logs are uploaded separately when available. Clean Windows 11 GUI, upgrade, SmartScreen and live-model acceptance still require a real workstation test.
+CI is configured to run applicable tests, install and uninstall silently on the disposable runner, check shortcuts and profile retention, and exercise bundled Tcl, SQLite FTS5 and Core initialization with Python removed from the executable search path. Installer and uninstall logs are uploaded separately when available. CI runs on Windows Server 2022, which tests installation below the Windows 11 build floor. Clean-machine Windows 10 and 11 GUI, upgrade, SmartScreen and live-model acceptance still require a workstation test.
 
 ## Using an installed build
 
@@ -38,7 +38,7 @@ Tauri with a Python sidecar was considered. This environment has Tk and no Rust,
 
 Core data and the optional legacy TOML use the same profile as the CLI under `~/.quasar`. The separate layout JSON contains only presentation preferences and a conversation reference. A corrupt layout falls back to defaults. Data, registered model files and conversations are outside the installation directory. The application neither enables login startup nor starts the M6 background worker on launch. Approval and grant mutations stay with the existing trusted local-owner CLI. Windows worker/ACL acceptance, paid inference and arbitrary experimental execution remain gated.
 
-## Build on Windows 11 x64
+## Build on Windows x64
 
 The build host needs Python 3.12 x64 with Tcl/Tk and Inno Setup 6. These are build-host tools. The installer recipe bundles the Python/Tcl/Tk runtime and requires no WebView2, developer tools or separate Quasar server on the installed computer.
 
@@ -52,7 +52,7 @@ The script pins PyInstaller, verifies SQLite FTS5 and runs the Inno Setup compil
 
 ## Clean-machine acceptance
 
-Use a Windows 11 VM or disposable account with no Python, Node.js, Rust or Git installed. Copy in the compiled installer and verify:
+Use a Windows 10 22H2 or Windows 11 x64 VM or disposable account with no Python, Node.js, Rust or Git installed. Copy in the compiled installer and verify:
 
 - Install without elevation. Open it from the desktop and Start menu. Confirm first-run setup and launch without a model.
 - Run the app twice and verify one profile has one desktop owner. Force-close the disposable process, then relaunch and inspect startup recovery.
@@ -98,7 +98,7 @@ Batching console redraws and coalescing layout saves addressed the measured UI c
 
 ### Windows acceptance checklist for this sprint
 
-1. Build with `packaging/windows/build.ps1` on Windows 11 x64. It checks the Python version and architecture, Tcl and SQLite FTS5, and matching repository version metadata before freezing. Optional `-Icon` accepts a replacement ICO. An absent or structurally invalid ICO falls back to the builder defaults. Verify the generated executable and installer report the same release version and the SHA-256 matches the artifact being tested.
+1. Build with `packaging/windows/build.ps1` on a supported Windows x64 build host. It checks the Python version and architecture, Tcl and SQLite FTS5, and matching repository version metadata before freezing. Optional `-Icon` accepts a replacement ICO. An absent or structurally invalid ICO falls back to the builder defaults. Verify the generated executable and installer report the same release version and the SHA-256 matches the artifact being tested.
 2. On a clean disposable Standard User profile, install and open from both shortcuts. Try a duplicate launch, finish onboarding without a runtime, then recover when an approved runtime becomes available. Repeat with the default icon and with a valid replacement.
 3. Create a disposable conversation, change model selection and layout, and back up `~/.quasar` with writers closed. Upgrade over the previous installer and verify the profile remains usable. Check the close-and-reopen path during a pending conversation. Confirm shortcuts are correctly retained or removed.
 4. Uninstall the desktop while it is closed, verify its desktop and Start menu entries are removed and the disposable Quasar profile is preserved. Reinstall and reopen the same profile. Repeat with an interrupted upgrade on a VM snapshot. Packaging remains unverified until this procedure runs on Windows.

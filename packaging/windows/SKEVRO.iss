@@ -15,7 +15,7 @@ DefaultGroupName=SKEVRO
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
-MinVersion=10.0.22000
+MinVersion=10.0.19045
 OutputBaseFilename=SKEVRO-{#AppVersion}-Setup
 #ifdef BrandIcon
 SetupIconFile={#BrandIcon}
