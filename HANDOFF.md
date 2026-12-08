@@ -1,36 +1,31 @@
+Install SKEVRO → open the shortcut → select and test a model → start using Quasar.
+
+That is the intended installed workflow. This checkpoint contains the source and Windows installer recipe. There is no built Windows installer from this Linux session. [Windows build and clean-machine acceptance](docs/SKEVRO_DESKTOP.md)
+
 ## Done
 
-Verified clean local `main` at `384f15c` before implementing the extended campaign.
+Started from clean local `main` at `62774bd`. Checkpoint `5eed16e` adds the native SKEVRO shell, existing Core integration, model onboarding, workspaces, dockable technical console, persistent layout, Windows launcher and installer recipe. Checkpoint `f14f7cf` ties the boot reveal to Core readiness and animation completion. This documentation checkpoint records the result.
 
-- `acc72cf` adds the CLI Model Manager through the existing gateway. Commands are `models discover`, `connect`, `select`, `list`, `status`, `test`, `disconnect`, `register`, `remove`, `profile`, `loading`, `warm`, and `unload`. The Ollama and llama.cpp connection paths passed local mock tests.
-- `0cbcd72` hardens Windows startup path validation and rechecks conflicting registry state before mutation.
-- `cb9b767` retires linked, unstarted background jobs after permanent grant loss.
-- `83f18e7` validates saved model endpoints and populated settings privacy, blocks unsupported Windows GGUF path types and removes eager Model Manager imports.
-
-The final Git commit is this documentation checkpoint on local `main`. The working tree is clean.
-
-[Acceptance](docs/M6_ACCEPTANCE.md) · [Model setup](docs/M3_LOCAL_MODEL.md) · [Defect register](docs/M6_SECURITY_AND_RECOVERY.md#extended-campaign-defect-register) · [Performance](docs/M6_PERFORMANCE.md)
+SKEVRO reads real operations, audit, Knowledge Web, missions, checkpoints and research data. It uses the same model settings and conversation storage as the CLI. Native Linux GUI tests exercised onboarding with a deterministic model server, console docking, corrupt layout recovery, startup failure and retry, and lock recovery after process termination.
 
 ## Blocked
 
-Linux only. No native Windows tests were executed and neither Ollama nor llama.cpp was reachable on its default local port. Live 6B+ inference, effective Windows ACL checks, native restore, sign-in and worker recovery remain pending. Existing Windows execution gates and the Stage 3 restriction remain enforced.
+Windows compiler and runtime acceptance were unavailable. No installer binary, actual shortcuts, Windows upgrade or clean-machine launch were verified. No live model inference ran. Console docking supports bottom and right. General docking and floating panels remain open. Approval history and details are visible, with authority changes remaining in the trusted owner CLI. Signed updates require signing infrastructure and Windows verification. The app connects to existing inference runtimes. It has no runtime installer, downloader or auto-launcher.
 
 ## Test result
 
 ```text
-780 passed, 6 skipped in 23.20s
-797 passed, 6 skipped in 29.67s
+797 passed, 6 skipped in 29.39s
+808 passed, 6 skipped in 33.08s
 All checks passed!
 ```
 
-Final verification included Ruff, both size checks, compilation, disposable CLI smoke, and 99 protected baseline files matching byte for byte. The full suite included backup/restore, migrations, concurrency and authorization regressions. Six tests require native Windows.
+The final run used isolated Linux X11. All 11 new desktop cases passed. Six Windows-only baseline tests skipped. Ruff, compilation, Core/tools/desktop size checks and CLI version smoke passed. All 157 existing Core, test and spec files matched the starting revision byte for byte. The local working tree is clean after the documentation checkpoint.
 
 ## Deviations
 
-Managed selection applies to new chat CLI sessions. It uses one local target while active and restores legacy chat routing on disconnect. GGUF records paths and metadata. An external server supplies inference and remains responsible for compatibility and file identity. Loading controls use explicit Ollama requests. Benchmarks measured CLI startup without inference.
+Uses Tk with Quasar in-process. Tauri's Rust and WebKitGTK toolchain was unavailable locally. The Inno Setup recipe packages the windowed Python executable and dependencies with per-user shortcuts. It must be built on Windows and validated there. Layout state is presentation-only. The existing owner, worker and Stage 3 gates are preserved.
 
 ## Questions for the architect
 
-Next assignment is the disposable Windows workstation acceptance drill and live evaluation of an approved, installed 6B+ model. [M7 handoff dependencies](docs/M6_IMPLEMENTATION_PLAN.md#m7-handoff-dependencies)
-
-**M6 PARTIALLY COMPLETED — REMAINING WORK DOCUMENTED**
+Build and sign the installer on Windows 11 x64. Run the documented no-developer-tools acceptance scenario with an approved installed 6B+ model and disposable profile. Then address the trusted update channel and future desktop owner-consent design.

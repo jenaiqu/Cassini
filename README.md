@@ -9,6 +9,13 @@ Python path, it also runs from another working directory. The CLI keeps its
 databases under `~/.quasar/data` by default. Use `--data-dir PATH` and
 `--config PATH` before the command to choose different paths.
 
+## SKEVRO desktop
+
+SKEVRO is Quasar's native desktop interface. It includes graphical local-model setup,
+conversations, knowledge and operations inspection, and a dockable technical console.
+The Windows installer build and clean-machine acceptance procedure are documented in
+[SKEVRO Desktop](docs/SKEVRO_DESKTOP.md).
+
 ## Configure a provider
 
 The default config path is `~/.quasar/cassini.toml`. For a local
