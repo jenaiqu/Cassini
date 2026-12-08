@@ -1,28 +1,28 @@
 ## Done
 
-Added the SKEVRO Windows x64 acceptance workflow on local `main` from `4fcfe72`. The workflow checks out the run commit and verifies the SKEVRO and Core source matches that candidate. It runs on GitHub-hosted Windows 2025, verifies Inno Setup 6.4.3 against its pinned SHA-256, uses hash-locked build and test dependencies, and calls `packaging/windows/build.ps1`.
+Published the Windows 10 compatibility installer at source commit `9f1cefb` in `jenaiqu/Cassini`. SKEVRO 0.0.1 now targets Windows 10 22H2 (build 19045) and later on compatible x64 systems. The updated workflow uses Windows Server 2022 to exercise installation below the previous Windows 11 cutoff. Existing Core and desktop application files match the original candidate.
 
-The job is configured to check version metadata, silently install in a disposable runner, verify bundled dependencies and shortcuts, run an isolated packaged Core smoke test, uninstall, and check profile preservation. A successful run uploads the unsigned test installer and `SHA256SUMS.txt`. Setup and uninstall logs are uploaded separately when available. Public releases require a separate maintainer action.
+GitHub run `48172174404` produced the unsigned test installer. The downloaded ZIP contained `SKEVRO-0.0.1-Setup.exe` and `SHA256SUMS.txt`. The executable matched SHA-256 `4b8285d17b321cc9f9b6d5c113a6a2423abcc501703576ede83cd978acfea9b5`.
 
-[Download and release procedure](docs/SKEVRO_DESKTOP.md#download-a-compiled-windows-test-installer)
+[Installer artifact](https://github.com/jenaiqu/Cassini/actions/runs/48172174404/artifacts/16222772289) · [Build and acceptance logs](https://github.com/jenaiqu/Cassini/actions/runs/48172174404)
 
 ## Blocked
 
-The connected GitHub account has read access to `jenaiqu/Cassini`. The repository had no branches or workflows when checked. No Windows runner was started and no SKEVRO setup binary, Windows logs or installer checksum were produced. A repository writer needs to publish the checkpoint and run **SKEVRO Windows installer (test)**. Clean-machine GUI, upgrade and live inference remain Windows acceptance tasks.
+Windows 10 client acceptance and live inference still require workstation testing. The installer is unsigned.
 
 ## Test result
 
 ```text
-821 passed, 6 skipped in 38.50s
-All checks passed!
+5 passed in 0.24s
+52 passed, 5 skipped in 27.02s
 ```
 
-The full suite ran on Linux X11 and skipped six Windows cases. Ruff, compilation, all repository size checks, actionlint and PowerShell parsing passed. The pinned Inno download and Windows x64 wheel hashes were verified. Existing Core, desktop application, tests and spec files match the candidate.
+The first result is local packaging tests. The second is the targeted Windows Server 2022 suite. The runner passed installation, shortcut, bundled Core and uninstall checks, and verified that uninstall preserved the disposable profile. Ruff, installer size checks and workflow lint passed locally.
 
 ## Deviations
 
-An opt-in packaging smoke command opens a disposable profile and exits with a status code. Normal GUI launch follows the existing path. No signing configuration or release publishing was added.
+The acceptance run verifies compatibility below the old installer cutoff using Windows Server 2022. The built artifact uses the unchanged SKEVRO 0.0.1 application.
 
 ## Questions for the architect
 
-Import the local checkpoint, including the candidate history, into the default branch using a repository writer account. Run the test workflow and use its summary link to obtain the artifact.
+Use the new artifact for the Windows 10 22H2 workstation acceptance drill.
