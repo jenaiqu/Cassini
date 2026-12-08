@@ -63,8 +63,10 @@ def _composer(app, parent, transcript, history, refresh):
         previous = transcript.get("1.0", "end-1c")
         conversation = app.conversation
 
-        def response(result):
+        def retain(result):
             app.conversation = result["conversation_id"]
+
+        def response(result):
             history.set(app.conversation)
             answer = (result.get("response") or {}).get("text")
             error = result.get("error")
@@ -77,7 +79,7 @@ def _composer(app, parent, transcript, history, refresh):
             show(transcript, f"{previous}\n\nYOU\n{message}\n\nQUASAR\n{detail}".lstrip()[-60000:])
             transcript.see("end")
             refresh()
-        if app.run("Send message", lambda: app.core.send(message, conversation), response):
+        if app.run("Send message", lambda: app.core.send(message, conversation), response, retain=retain):
             prompt.delete(0, "end")
 
     button(composer, "Send", send)

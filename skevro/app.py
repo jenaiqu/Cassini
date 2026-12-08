@@ -10,12 +10,13 @@ from tkinter import messagebox, ttk
 from cassini import __version__
 from cassini.config import ConfigError, ModelError
 from cassini.knowledge_types import KnowledgeError
+from cassini.op_store import transient_contention
 from cassini.runtime_contracts import RuntimeError as CoreError
 from skevro.boot import Boot
 from skevro.console import Console
 from skevro.core import DesktopCore
 from skevro.docking import Dock
-from skevro.session import AlreadyOpen, WORKSPACES, load_layout, save_layout, single_instance
+from skevro.session import AlreadyOpen, WORKSPACES, load_layout, save_layout, single_instance, window_geometry
 from skevro.systems import Systems
 from skevro.widgets import button, nav_icon, theme
 from skevro.workspaces import core, knowledge, operations, projects
@@ -39,8 +40,7 @@ class Application:
         self.ready = False
         self.timers = set()
         root.title("SKEVRO")
-        width, height = map(int, self.preferences["geometry"].split("x"))
-        root.geometry(f"{min(width, root.winfo_screenwidth())}x{min(height, root.winfo_screenheight()-52)}")
+        root.geometry(window_geometry(self.preferences, root.winfo_screenwidth(), root.winfo_screenheight()))
         root.minsize(850, 575)
         theme(root, self.preferences["compact"])
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -146,13 +146,14 @@ class Application:
             return
         self.dock.remember()
         layout = dict(self.preferences, space=self.space, tab=self.console.current(), conversation=self.conversation,
-                      console=self.console_visible, geometry=f"{self.root.winfo_width()}x{self.root.winfo_height()}")
+                      console=self.console_visible, geometry=f"{self.root.winfo_width()}x{self.root.winfo_height()}",
+                      position=(self.root.winfo_x(), self.root.winfo_y()))
         try:
             save_layout(self.layout_path, layout)
         except OSError:
             self.status.configure(text="Could not save workspace layout")
 
-    def run(self, label, operation, complete, *, quiet=False, failure=None):
+    def run(self, label, operation, complete, *, quiet=False, failure=None, retain=None):
         if self.pending is not None or self.closing:
             if self.ready and not quiet:
                 self.status.configure(text="Wait for the current request to finish")
@@ -163,16 +164,21 @@ class Application:
             self.status.configure(text=f"{label}…")
             self.console.append("Events", f"{strftime('%H:%M:%S')}  {label} requested")
         self.pending = self.executor.submit(operation)
-        self.after(30, self._poll, label, complete, failure, quiet)
+        self.after(30, self._poll, label, complete, failure, quiet, retain)
         return True
 
-    def _poll(self, label, complete, failure, quiet):
+    def _poll(self, label, complete, failure, quiet, retain):
         if not self.pending.done():
-            self.after(30, self._poll, label, complete, failure, quiet)
+            self.after(30, self._poll, label, complete, failure, quiet, retain)
             return
         future, self.pending = self.pending, None
         if self.closing:
-            self.destroy()
+            try:
+                if retain and not future.cancelled() and future.exception() is None:
+                    retain(future.result())
+                    self.save()
+            finally:
+                self.destroy()
             return
         try:
             result = future.result()
@@ -180,8 +186,11 @@ class Application:
             self._error(label, str(exc), failure)
         except ConfigError:
             self._error(label, "The provider configuration could not be loaded.", failure)
-        except (OSError, sqlite3.Error):
-            self._error(label, "Local storage is unavailable. Check the data folder and close any conflicting app.", failure)
+        except (OSError, sqlite3.Error) as exc:
+            message = ("Local storage is busy. Wait for the other Quasar operation, then retry."
+                       if transient_contention(exc) else
+                       "Local storage is unavailable. Check the data folder and its access permissions.")
+            self._error(label, message, failure)
         except Exception:
             self._error(label, "The Core request could not complete.", failure)
         else:
@@ -190,6 +199,8 @@ class Application:
                 effect = "reported an issue" if failed else "finished"
                 self.status.configure(text=f"{label} {effect}")
                 self.console.append("Events", f"{strftime('%H:%M:%S')}  {label} {effect}")
+            if retain:
+                retain(result)
             complete(result)
 
     def _error(self, label, message, failure):
@@ -251,8 +262,9 @@ class Application:
         self.executor.shutdown(wait=False, cancel_futures=True)
         if self.pending is None:
             self.destroy()
-        elif self.ready:
-            self.status.configure(text="Closing after the active Core request finishes…")
+        else:
+            label = self.status if self.ready else self.boot.message
+            label.configure(text="Closing after the active Core request finishes…")
 
 
 def main() -> None:
@@ -260,8 +272,11 @@ def main() -> None:
     root = tk.Tk()
     try:
         with single_instance(home / "data"):
-            Application(root, DesktopCore(home / "data", home / "cassini.toml"))
-            root.mainloop()
+            application = Application(root, DesktopCore(home / "data", home / "cassini.toml"))
+            try:
+                root.mainloop()
+            finally:
+                application.executor.shutdown(wait=True, cancel_futures=True)
     except (AlreadyOpen, OSError) as exc:
         root.withdraw()
         messagebox.showerror("SKEVRO", str(exc), parent=root)

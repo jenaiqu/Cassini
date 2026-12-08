@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -25,12 +26,19 @@ def single_instance(data: Path):
     import fcntl
 
     data.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd = os.open(data / "skevro.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    lock = data / "skevro.lock"
+    fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or info.st_uid != os.geteuid() or info.st_mode & 0o077):
+            raise OSError("SKEVRO requires a private, unshared lock file.")
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise AlreadyOpen("SKEVRO is already open for this workspace.") from None
+        if not os.path.samestat(info, lock.lstat()):
+            raise OSError("The SKEVRO lock file changed while opening the workspace.")
         yield
     finally:
         os.close(fd)
@@ -76,17 +84,36 @@ def checked_layout(value: dict) -> dict:
     split, geometry = value.get("split"), value.get("geometry")
     conversation = value.get("conversation")
     right_split = value.get("right_split")
+    position = value.get("position")
+    if (not isinstance(position, (list, tuple)) or len(position) != 2
+            or any(type(axis) is not int or not 0 <= axis <= 16000 for axis in position)):
+        position = None
+    if not isinstance(geometry, str) or not re.fullmatch(r"[0-9]{3,4}x[0-9]{3,4}", geometry):
+        geometry = "1120x760"
+    width, height = map(int, geometry.split("x"))
+    if width < 640 or height < 400:
+        geometry = "1120x760"
     return dict(dock="right" if value.get("dock") == "right" else "bottom",
                 right_split=right_split if type(right_split) is int and 220 <= right_split <= 4000 else 625,
                 space=space if space in WORKSPACES else "Core",
                 tab=tab if tab in TABS else "Events",
                 split=split if type(split) is int and 220 <= split <= 4000 else 480,
-                geometry=geometry if isinstance(geometry, str) and re.fullmatch(
-                    r"[0-9]{3,4}x[0-9]{3,4}", geometry) else "1120x760",
+                geometry=geometry, position=position,
                 conversation=conversation if isinstance(conversation, str) and re.fullmatch(
                     r"[0-9a-f]{32}", conversation) else None,
                 compact=value.get("compact") is True, reduced=value.get("reduced") is True,
                 console=value.get("console") is not False, onboarded=value.get("onboarded") is True)
+
+
+def window_geometry(layout: dict, screen_width: int, screen_height: int) -> str:
+    width, height = map(int, layout["geometry"].split("x"))
+    width, height = min(width, screen_width), min(height, max(1, screen_height - 52))
+    size = f"{width}x{height}"
+    if layout["position"] is not None:
+        x, y = layout["position"]
+        if x + width <= screen_width and y + height + 52 <= screen_height:
+            return f"{size}+{x}+{y}"
+    return size
 
 
 def save_layout(path: Path, value: dict) -> None:
