@@ -41,3 +41,7 @@ The first implementation can proceed under existing local authority once commiss
 ## SKEVRO desktop integration
 
 The owner commissioned SKEVRO as a desktop interface to the existing Quasar Core. The native Tk shell makes typed in-process calls, serializes desktop service calls and uses the same local profile as the permanent CLI. This avoids a desktop network listener or a second execution authority. The Windows installer recipe packages the Core and Tk runtime. No platform rollout or native Windows acceptance is inferred from the Linux run. Approval issuance, startup and Stage 3 authority remain governed by the existing matrix. [Desktop build and acceptance](SKEVRO_DESKTOP.md)
+
+### SKEVRO hardening
+
+Desktop shutdown now retains the committed conversation reference before releasing its own profile lock. The desktop continues to serialize its Core calls and leaves CLI and background-worker ownership with the existing SQLite and M6 safeguards. Console live polling reads scoped, forward-only audit pages and formats only selected metadata. Atomic layout writes remain presentation-only. [Sprint behavior and evidence](SKEVRO_DESKTOP.md#hardening-sprint)

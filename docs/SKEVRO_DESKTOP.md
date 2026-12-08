@@ -54,3 +54,35 @@ Current layout support includes a resizable console that docks at the bottom or 
 ### Linux timing sample
 
 An isolated X11 smoke created the first profile, reopened it five times in the same Python process and closed each window while idle. First widget/Core readiness took 262.8 ms, warm median took 257.9 ms, and median close and layout save took 5.3 ms. The last window recorded 44,060 KiB process RSS and 19.8 ms process CPU over two seconds of an idle test loop. The fixture included the short boot animation and made no inference requests. These are local widget measurements. Cold packaged Windows startup, sustained console performance on the target workstation, and graceful close during real inference remain unmeasured.
+
+## Hardening sprint
+
+- **Core** restores the last conversation when the current desktop request finishes. A failed send returns the prompt to an empty composer. Ctrl+F searches the visible conversation. Ctrl+A selects text for copying. New responses follow the bottom when it is visible, and keep the viewport and selection when you are reading earlier messages.
+- **Close** waits for the current Core request. If it finishes a conversation while closing, the desktop saves the conversation reference before releasing the instance lock. Existing background jobs keep their own lifecycle. For a SQLite busy error at launch, let the other Quasar operation finish and use **Retry**.
+- **Events** labels local UI actions as Desktop, initial audit records as History, and subsequent audit records as Live, with UTC timestamps on Core records. It reads at most 25 rows per poll and retains 140 entries per tab. A sustained producer can leave the view behind the audit log. **Pause** freezes the displayed snapshot even when you change the filter. **Latest** resumes following open output when you have scrolled back or selected text. Terminal model status shows availability and residency only where reported. Model paths and raw backend errors are excluded from that console output.
+- **Layout** saves the last visible position when it fits the current screen. Positions on disconnected displays fall back to normal placement. Changes made in rapid succession share one save. Closing flushes the current layout.
+
+### Sprint performance
+
+Run `python -m tools.skevro_bench` under a Tk display with disposable data. To reproduce the baseline, run the same harness against an isolated checkout of `522d5bd`. The Linux X11 run used Python 3.12.14 and SQLite 3.53.1. Startup used one fresh profile and five reopens in one Python process. Idle measurements used a two-second Tk update loop. Conversation rendering used 40 fixture turns with a 60,000-character display cap. The burst used 500 records and included delivery of the final screen update. Workspace switching cycled through four pages three times. Values are milliseconds unless noted.
+
+| Observation | Before | After |
+| --- | ---: | ---: |
+| Fresh profile startup | 302.38 | 312.96 |
+| Warm startup median | 267.10 | 279.62 |
+| Idle process CPU, two seconds | 16.35 | 19.40 |
+| Idle process RSS, KiB | 44,132 | 44,172 |
+| Idle event-loop update, median / maximum | 0.118 / 1.061 | 0.124 / 2.689 |
+| Large transcript render, median | 0.27 | 0.36 |
+| Console burst | 49.05 | 5.06 |
+| Twelve workspace switches | 85.11 | 18.73 |
+| Conversation query, median | 7.96 | 7.32 |
+
+Batching console redraws and coalescing layout saves addressed the measured UI costs. The small local sample shows no startup, idle, rendering, or query speedup. It used no inference and does not measure packaged Windows startup or real Windows responsiveness.
+
+### Windows acceptance checklist for this sprint
+
+1. Build with `packaging/windows/build.ps1` on Windows 11 x64. It checks the Python version and architecture, Tcl and SQLite FTS5, and matching repository version metadata before freezing. Optional `-Icon` accepts a replacement ICO. An absent or structurally invalid ICO falls back to the builder defaults. Verify the generated executable and installer report the same release version and the SHA-256 matches the artifact being tested.
+2. On a clean disposable Standard User profile, install and open from both shortcuts. Try a duplicate launch, finish onboarding without a runtime, then recover when an approved runtime becomes available. Repeat with the default icon and with a valid replacement.
+3. Create a disposable conversation, change model selection and layout, and back up `~/.quasar` with writers closed. Upgrade over the previous installer and verify the profile remains usable. Check the close-and-reopen path during a pending conversation. Confirm shortcuts are correctly retained or removed.
+4. Uninstall the desktop while it is closed, verify its desktop and Start menu entries are removed and the disposable Quasar profile is preserved. Reinstall and reopen the same profile. Repeat with an interrupted upgrade on a VM snapshot. Packaging remains unverified until this procedure runs on Windows.

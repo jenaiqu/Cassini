@@ -160,3 +160,36 @@ def test_audit_backlog_pages_in_order_and_console_metadata_is_redacted(tmp_path)
     assert "Live · Core audit #1  other" in line and "sensitive" not in line and "credentials" not in line
     assert model_summary({"state": "selected", "primary": {"path": "secret"}}) == dict(
         selected=True, connection="unknown", available=None, loaded=None, configuration_error=False)
+
+
+def test_layout_geometry_restores_visible_position_or_recenters():
+    from skevro.session import checked_layout, window_geometry
+
+    saved = checked_layout({"geometry": "850x575", "position": [32, 28]})
+    assert window_geometry(saved, 1920, 1080) == "850x575+32+28"
+    assert window_geometry(saved, 860, 600) == "850x548"
+    assert checked_layout({"geometry": "100x100", "position": ["8", False]})["geometry"] == "1120x760"
+    assert checked_layout({"position": [-900, 4]})["position"] is None
+
+
+def test_transcript_append_preserves_selection_and_trims_visible_history():
+    from skevro.widgets import append_text, show, text_box, theme
+
+    root = tk.Tk()
+    try:
+        theme(root)
+        widget = text_box(root)
+        original = "\n".join("Earlier message " + str(i) for i in range(100))
+        show(widget, original)
+        root.update_idletasks()
+        widget.yview_moveto(.4)
+        widget.tag_add("sel", "45.0", "45.end")
+        before = widget.index("@0,0")
+        first = widget.get("sel.first", "sel.last")
+        append_text(widget, "\nNew response", limit=60000)
+        assert widget.get("sel.first", "sel.last") == first
+        assert widget.index("@0,0") == before
+        append_text(widget, "x" * 50, limit=100)
+        assert len(widget.get("1.0", "end-1c")) == 100
+    finally:
+        root.destroy()
