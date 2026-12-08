@@ -68,6 +68,9 @@ class Systems:
             show(self.result, result if choices else (
                 "The runtime is reachable. Install a model in that runtime, then run discovery again."))
         def unavailable(message):
+            if self.runtime.get() != runtime:
+                return
+            self._reset_models()
             if runtime == "ollama":
                 local = os.environ.get("LOCALAPPDATA")
                 installed = shutil.which("ollama") is not None or bool(
@@ -93,8 +96,19 @@ class Systems:
             "test", prompt="Reply with the word ready."), lambda result: show(self.result, result))
 
     def status(self):
-        self.app.run("Read model status", lambda: self.app.core.model("status"),
-                     lambda result: show(self.result, result))
+        def display(result):
+            selected = result.get("primary")
+            if selected:
+                if selected["runtime"] != self.runtime.get():
+                    self.runtime.set(selected["runtime"])
+                    self._reset_models()
+                current = tuple(self.selected.cget("values"))
+                if selected["model"] not in current:
+                    self.selected.configure(values=(*current, selected["model"]))
+                self.selected.set(selected["model"])
+            show(self.result, result)
+
+        self.app.run("Read model status", lambda: self.app.core.model("status"), display)
 
     def disconnect(self):
         self.app.run("Disconnect primary model", lambda: self.app.core.model("disconnect"),

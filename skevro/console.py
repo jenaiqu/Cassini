@@ -24,11 +24,14 @@ class Console:
         self.app = app
         self.paused = False
         self.offset = 0
+        self.snapshot = None
+        self.render_pending = False
         self.buffers = {name: deque(maxlen=140) for name in ("Events", "Code", "Terminal", "Diagnostics")}
         controls = ttk.Frame(parent)
         controls.pack(fill="x")
         self.pause_button = button(controls, "Pause", self.pause)
         button(controls, "Copy", self.copy)
+        button(controls, "Latest", self.render)
         button(controls, "Hide", self.app.toggle_console, "right")
         button(controls, "Dock", self.app.move_console, "right")
         ttk.Label(controls, text="Filter").pack(side="left", padx=(9, 4))
@@ -39,7 +42,7 @@ class Console:
         self.tabs.pack(fill="both", expand=True)
         self.views = {name: self._tab(name) for name in self.buffers}
         self.tabs.select(list(self.views).index(initial))
-        self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.render())
+        self.tabs.bind("<<NotebookTabChanged>>", self._tab_changed)
         self.app.after(600, self.advance)
 
     def _tab(self, name):
@@ -58,16 +61,28 @@ class Console:
     def current(self):
         return self.tabs.tab(self.tabs.select(), "text")
 
+    def _tab_changed(self, _event):
+        self.render()
+        self.app.schedule_save()
+
     def append(self, name, value):
         self.buffers[name].append(value[:1600])
-        if not self.paused and name == self.current():
+        if not self.paused and name == self.current() and not self.render_pending:
+            self.render_pending = True
+            self.app.after(0, self._flush)
+
+    def _flush(self):
+        self.render_pending = False
+        view = self.views[self.current()]
+        if not self.paused and view.yview()[1] >= .999 and not view.tag_ranges("sel"):
             self.render()
 
     def render(self):
         name = self.current()
         query = self.search.get().casefold()
         prefix = "Historical source replay · no live execution\n\n" if name == "Code" else ""
-        show(self.views[name], prefix + "\n".join(line for line in self.buffers[name] if query in line.casefold()))
+        visible = self.snapshot if self.paused else self.buffers
+        show(self.views[name], prefix + "\n".join(line for line in visible[name] if query in line.casefold()))
         self.views[name].see("end")
 
     def advance(self):
@@ -82,6 +97,7 @@ class Console:
     def pause(self):
         self.paused = not self.paused
         self.pause_button.configure(text="Resume" if self.paused else "Pause")
+        self.snapshot = {name: tuple(lines) for name, lines in self.buffers.items()} if self.paused else None
         if not self.paused:
             self.render()
 

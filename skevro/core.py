@@ -90,7 +90,7 @@ class DesktopCore:
             bg = Background(ops)
             scheduler = bg.status()
             scope = ops.scope(project or None)
-            events = _audit(ops.store.path, ops.owner, scope, 0)
+            events = _audit(ops.store.path, ops.owner, scope, None)
             screened(events, runtime._contains_key)
             return dict(scheduler={key: scheduler[key] for key in ("live", "paused", "automatic", "profile")},
                         jobs=ops.records(project=scope), events=events, owner=ops.owner, scope=scope)
@@ -130,10 +130,12 @@ class DesktopCore:
             return research_status(Background(runtime.operations), project, key)
 
 
-def _audit(path: Path, owner: str, project: str, after: int) -> list:
+def _audit(path: Path, owner: str, project: str, after: int | None) -> list:
+    # An initial snapshot shows recent history. Polls drain forward from the last seen row.
+    direction = "DESC" if after is None else "ASC"
     with closing(sqlite3.connect(path.absolute().as_uri() + "?mode=ro", uri=True, timeout=0.2)) as db:
         db.row_factory = sqlite3.Row
-        records = db.execute("""SELECT a.seq,a.kind,a.at,a.job FROM op_audit a
+        records = db.execute(f"""SELECT a.seq,a.kind,a.at,a.job FROM op_audit a
             JOIN op_job j ON j.id=a.job WHERE j.owner=? AND j.project=? AND a.seq>?
-            ORDER BY a.seq DESC LIMIT 25""", (owner, project, after))
+            ORDER BY a.seq {direction} LIMIT 25""", (owner, project, after or 0))
         return [dict(row) for row in records]

@@ -22,7 +22,7 @@ def theme(root, compact: bool = False) -> None:
     style.configure(".", font=BODY, background=BLACK, foreground=WHITE, bordercolor=LINE,
                     lightcolor=LINE, darkcolor=LINE, fieldbackground=PANEL, selectbackground="#353535")
     style.configure("TButton", background=PANEL, padding=(10, 4 if compact else 8))
-    style.map("TButton", background=[("active", "#292929")], foreground=[("disabled", "#666666")])
+    style.map("TButton", background=[("active", "#353535"), ("focus", "#303030")], foreground=[("disabled", "#666666")])
     style.configure("Muted.TLabel", foreground=MUTED)
     style.configure("Title.TLabel", font="SkevroTitle")
     style.configure("Brand.TLabel", font="SkevroBrand")
@@ -44,8 +44,30 @@ def text_box(parent, *, height=8) -> tk.Text:
     widget.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right", fill="y")
     widget.pack(side="left", fill="both", expand=True)
-    widget.configure(state="disabled")
+    widget.configure(state="disabled", takefocus=True, highlightcolor=MUTED)
+    widget.bind("<Control-a>", lambda _: select_all(widget))
+    widget.bind("<Control-A>", lambda _: select_all(widget))
     return widget
+
+
+def select_all(widget):
+    widget.tag_add("sel", "1.0", "end-1c")
+    return "break"
+
+
+def append_text(widget, text: str, *, limit: int) -> None:
+    """Add output without resetting a reader's selection or viewport."""
+    at_end = widget.yview()[1] >= .999 and not widget.tag_ranges("sel")
+    anchor = widget.index("@0,0")
+    widget.mark_set("skevro_view", anchor)
+    widget.configure(state="normal")
+    widget.insert("end", text)
+    length = widget.count("1.0", "end-1c", "chars")
+    if length and length[0] > limit:
+        widget.delete("1.0", f"1.0+{length[0]-limit}c")
+    widget.configure(state="disabled")
+    widget.see("end") if at_end else widget.yview("skevro_view")
+    widget.mark_unset("skevro_view")
 
 
 def show(widget, value) -> None:

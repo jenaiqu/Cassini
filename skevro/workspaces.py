@@ -1,8 +1,8 @@
 """Operator workspaces over real Quasar conversation and inspection calls."""
 import tkinter as tk
-from tkinter import ttk
+from tkinter import simpledialog, ttk
 
-from skevro.widgets import BLACK, LINE, MONO, MUTED, WHITE, button, field, heading, rows, show, table, text_box
+from skevro.widgets import BLACK, LINE, MONO, MUTED, WHITE, append_text, button, field, heading, rows, show, table, text_box
 
 
 def core(app, parent):
@@ -11,10 +11,11 @@ def core(app, parent):
     bar.pack(fill="x", pady=(0, 8))
     history = ttk.Combobox(bar, state="readonly", width=35)
     history.pack(side="left", padx=(0, 7))
-    transcript = text_box(parent)
+    transcript = _conversation_view(app, bar, parent)
 
     def display(items):
         show(transcript, _transcript(items))
+        transcript.see("end")
 
     def refresh():
         def loaded(items):
@@ -38,11 +39,42 @@ def core(app, parent):
     _composer(app, parent, transcript, history, refresh)
     history.bind("<<ComboboxSelected>>", choose)
     history.set(app.conversation or "")
-    if app.conversation:
+    show(transcript, "Loading conversation…" if app.conversation else "Start a conversation below.")
+    _restore_history(app, history, choose, refresh)
+
+
+def _restore_history(app, history, choose, refresh):
+    if app.closing:
+        return
+    if app.pending is not None:
+        app.after(70, _restore_history, app, history, choose, refresh)
+    elif history.get():
         choose()
     else:
-        app.after(0, refresh)
-        show(transcript, "Start a conversation below.")
+        refresh()
+
+
+def _conversation_view(app, bar, parent):
+    transcript = text_box(parent)
+
+    def find():
+        if app.space != "Core":
+            return
+        needle = simpledialog.askstring("Find in conversation", "Find text in the visible conversation:",
+                                        parent=app.root)
+        if needle:
+            start = "sel.last" if transcript.tag_ranges("sel") else "1.0"
+            at = transcript.search(needle, start, nocase=True) or transcript.search(needle, "1.0", nocase=True)
+            if at:
+                transcript.tag_remove("sel", "1.0", "end")
+                transcript.tag_add("sel", at, f"{at}+{len(needle)}c")
+                transcript.see(at)
+                transcript.focus_set()
+            else:
+                app.status.configure(text="No matching text in this conversation.")
+    button(bar, "Find", find)
+    app.root.bind("<Control-f>", lambda _: find())
+    return transcript
 
 
 def _transcript(items):
@@ -60,7 +92,6 @@ def _composer(app, parent, transcript, history, refresh):
         message = prompt.get().strip()
         if not message:
             return
-        previous = transcript.get("1.0", "end-1c")
         conversation = app.conversation
 
         def retain(result):
@@ -76,10 +107,17 @@ def _composer(app, parent, transcript, history, refresh):
             detail = answer or actions.get(error, f"Inference ended with {error or 'no response'}.")
             if result["persistence_error"] or result["ledger_errors"]:
                 detail += "\nOne or more records could not be saved."
-            show(transcript, f"{previous}\n\nYOU\n{message}\n\nQUASAR\n{detail}".lstrip()[-60000:])
-            transcript.see("end")
+            append_text(transcript, f"\n\nYOU\n{message}\n\nQUASAR\n{detail}", limit=60000)
             refresh()
-        if app.run("Send message", lambda: app.core.send(message, conversation), response, retain=retain):
+
+        def failed(error):
+            if not prompt.get():
+                prompt.insert(0, message)
+            app.status.configure(text="Message could not be sent")
+            app.alert(error)
+
+        if app.run("Send message", lambda: app.core.send(message, conversation), response,
+                   retain=retain, failure=failed):
             prompt.delete(0, "end")
 
     button(composer, "Send", send)

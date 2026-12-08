@@ -12,6 +12,7 @@ from cassini.config import ConfigError, ModelError
 from cassini.knowledge_types import KnowledgeError
 from cassini.op_store import transient_contention
 from cassini.runtime_contracts import RuntimeError as CoreError
+from skevro.activity import audit_line, model_summary
 from skevro.boot import Boot
 from skevro.console import Console
 from skevro.core import DesktopCore
@@ -20,8 +21,6 @@ from skevro.session import AlreadyOpen, WORKSPACES, load_layout, save_layout, si
 from skevro.systems import Systems
 from skevro.widgets import button, nav_icon, theme
 from skevro.workspaces import core, knowledge, operations, projects
-
-
 
 
 class Application:
@@ -39,6 +38,7 @@ class Application:
         self.frames = {}
         self.ready = False
         self.timers = set()
+        self.save_scheduled = False
         root.title("SKEVRO")
         root.geometry(window_geometry(self.preferences, root.winfo_screenwidth(), root.winfo_screenheight()))
         root.minsize(850, 575)
@@ -97,7 +97,7 @@ class Application:
             builders[name](self, frame)
         self.frames[name].pack(fill="both", expand=True)
         self.space = name
-        self.save()
+        self.schedule_save()
 
     def preset(self, name):
         self.navigate(name)
@@ -114,8 +114,10 @@ class Application:
         window.bind("<Escape>", lambda _: window.destroy())
         panel = ttk.Frame(window, padding=15)
         panel.pack(fill="both", expand=True)
-        for name in WORKSPACES:
-            button(panel, name, lambda target=name: (self.navigate(target), window.destroy()))
+        for index, name in enumerate(WORKSPACES):
+            item = button(panel, name, lambda target=name: (self.navigate(target), window.destroy()))
+            if index == 0:
+                item.focus_set()
         button(panel, "Toggle console", lambda: (self.toggle_console(), window.destroy()))
 
     @property
@@ -141,6 +143,16 @@ class Application:
         theme(self.root, self.preferences["compact"])
         self.save()
 
+    def schedule_save(self):
+        if self.ready and not self.closing and not self.save_scheduled:
+            self.save_scheduled = True
+            self.after(250, self._save_scheduled)
+
+    def _save_scheduled(self):
+        self.save_scheduled = False
+        if not self.closing:
+            self.save()
+
     def save(self):
         if not self.ready:
             return
@@ -162,7 +174,7 @@ class Application:
             if not self.console_visible:
                 self.toggle_console()
             self.status.configure(text=f"{label}…")
-            self.console.append("Events", f"{strftime('%H:%M:%S')}  {label} requested")
+            self.console.append("Events", f"{strftime('%H:%M:%S')}  Desktop · {label} requested")
         self.pending = self.executor.submit(operation)
         self.after(30, self._poll, label, complete, failure, quiet, retain)
         return True
@@ -198,7 +210,7 @@ class Application:
                 failed = isinstance(result, dict) and bool(result.get("error") or result.get("persistence_error"))
                 effect = "reported an issue" if failed else "finished"
                 self.status.configure(text=f"{label} {effect}")
-                self.console.append("Events", f"{strftime('%H:%M:%S')}  {label} {effect}")
+                self.console.append("Events", f"{strftime('%H:%M:%S')}  Desktop · {label} {effect}")
             if retain:
                 retain(result)
             complete(result)
@@ -208,12 +220,16 @@ class Application:
             failure(message)
         elif self.ready:
             self.status.configure(text=f"{label} failed")
-            self.console.append("Diagnostics", message)
-            messagebox.showerror("SKEVRO", message, parent=self.root)
+            self.console.append("Diagnostics", f"{strftime('%H:%M:%S')}  Desktop · {label} failed. See the error dialog.")
+            self.alert(message)
+
+    def alert(self, message):
+        messagebox.showerror("SKEVRO", message, parent=self.root)
 
     def watch_events(self, project, owner, events):
         self.event_scope = (project, owner)
-        self.record_events(project, events)
+        if project not in self.events_seen:
+            self.record_events(project, reversed(events), history=True)
 
     def _watch(self):
         if self.closing:
@@ -226,16 +242,17 @@ class Application:
                      lambda events: self.record_events(scope, events), quiet=True, failure=lambda _: None)
         self.after(4500, self._watch)
 
-    def record_events(self, scope, events):
+    def record_events(self, scope, events, *, history=False):
         last = self.events_seen.get(scope, 0)
-        for event in reversed(events):
+        for event in events:
             if event["seq"] > last:
-                self.console.append("Events", f"Audit {event['seq']}  {event['kind']}  {event['job']}")
-        self.events_seen[scope] = max((last, *(event["seq"] for event in events)))
+                self.console.append("Events", audit_line(event, history=history))
+                last = event["seq"]
+        self.events_seen[scope] = last
 
     def terminal(self, action):
         commands = {"version": lambda: {"core_version": __version__}, "status": self.core.diagnostics,
-                    "model status": lambda: self.core.model("status")}
+                    "model status": lambda: model_summary(self.core.model("status"))}
         if action in commands:
             self.run(f"Terminal {action}", commands[action], lambda value: self.console.append(
                 "Terminal", json.dumps(value, ensure_ascii=False)))
