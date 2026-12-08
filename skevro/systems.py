@@ -1,0 +1,144 @@
+"""Model onboarding and system diagnostics using the desktop Core adapter."""
+import os
+import shutil
+import tkinter as tk
+import webbrowser
+from pathlib import Path
+from tkinter import filedialog, ttk
+
+from cassini import __version__
+from skevro.widgets import button, heading, show, text_box
+
+
+class Systems:
+    def __init__(self, app, parent):
+        self.app = app
+        heading(parent, "Systems", "Local models, diagnostics and display preferences")
+        tabs = ttk.Notebook(parent)
+        tabs.pack(fill="both", expand=True)
+        for name, build in (("Model setup", self._models), ("Diagnostics", self._diagnostics),
+                            ("Preferences", self._preferences), ("Updates", self._updates)):
+            page = ttk.Frame(tabs, padding=12)
+            tabs.add(page, text=name)
+            build(page)
+
+    def _models(self, parent):
+        self.instructions = ttk.Label(parent, wraplength=660, text=(
+            "Choose a runtime, discover installed models, select one and test it. "
+            "If Ollama is missing, use Get Ollama. You can use SKEVRO without a model."))
+        self.instructions.pack(anchor="w", pady=(0, 8))
+        controls = ttk.Frame(parent)
+        controls.pack(fill="x", pady=(0, 8))
+        self.runtime = ttk.Combobox(controls, values=("ollama", "llama.cpp"), state="readonly", width=12)
+        self.runtime.set("ollama")
+        self.runtime.pack(side="left", padx=(0, 7))
+        self.selected = ttk.Combobox(controls, values=(), state="readonly", width=24)
+        self.selected.pack(side="left", padx=(0, 7))
+        self.runtime.bind("<<ComboboxSelected>>", lambda _: self._reset_models())
+        button(controls, "Discover", self.discover)
+        button(controls, "Use model", self.connect)
+        button(controls, "Test", self.test)
+        details = ttk.Frame(parent)
+        details.pack(fill="x", pady=(0, 7))
+        button(details, "Refresh status", self.status)
+        button(details, "Disconnect", self.disconnect)
+        button(details, "Register GGUF", self.register)
+        button(details, "Skip / finish setup", self.finish)
+        button(details, "Get Ollama", self.install_help)
+        self.result = text_box(parent)
+        show(self.result, "Model setup is optional. Discovery uses the runtime’s default local address.")
+
+    def install_help(self):
+        if not webbrowser.open("https://ollama.com/download/windows"):
+            show(self.result, "Open ollama.com/download/windows in your browser to get the official installer.")
+
+    def _reset_models(self):
+        self.selected.set("")
+        self.selected.configure(values=())
+
+    def discover(self):
+        runtime = self.runtime.get()
+
+        def complete(result):
+            if self.runtime.get() != runtime:
+                return
+            choices = result["models"]
+            self.selected.configure(values=choices)
+            self.selected.set(choices[0] if choices else "")
+            show(self.result, result if choices else (
+                "The runtime is reachable. Install a model in that runtime, then run discovery again."))
+        def unavailable(message):
+            if runtime == "ollama":
+                local = os.environ.get("LOCALAPPDATA")
+                installed = shutil.which("ollama") is not None or bool(
+                    os.name == "nt" and local and (Path(local) / "Programs" / "Ollama" / "ollama.exe").is_file())
+                hint = ("Open Ollama from the Start menu, then retry discovery." if installed and os.name == "nt"
+                        else "If Ollama is installed, open it. Otherwise choose Get Ollama.")
+                show(self.result, f"{message}\n\n{hint}")
+            else:
+                show(self.result, f"{message}\n\nOpen your approved llama.cpp server on its default local port.")
+        self.app.run("Discover installed models", lambda: self.app.core.model("discover", runtime=runtime, url=None),
+                     complete, failure=unavailable)
+
+    def connect(self):
+        model, runtime = self.selected.get(), self.runtime.get()
+        if not model:
+            show(self.result, "Discover models, then choose one from the list.")
+            return
+        self.app.run("Select primary model", lambda: self.app.core.model(
+            "connect", runtime=runtime, url=None, model=model, gguf=None), lambda result: show(self.result, result))
+
+    def test(self):
+        self.app.run("Test selected model", lambda: self.app.core.model(
+            "test", prompt="Reply with the word ready."), lambda result: show(self.result, result))
+
+    def status(self):
+        self.app.run("Read model status", lambda: self.app.core.model("status"),
+                     lambda result: show(self.result, result))
+
+    def disconnect(self):
+        self.app.run("Disconnect primary model", lambda: self.app.core.model("disconnect"),
+                     lambda result: show(self.result, result))
+
+    def register(self):
+        path = filedialog.askopenfilename(parent=self.app.root, title="Select an existing GGUF model",
+                                          filetypes=[("GGUF model", "*.gguf")])
+        if path:
+            self.app.run("Register GGUF", lambda: self.app.core.model("register", file=Path(path), checksum=False),
+                         lambda result: show(self.result, result))
+
+    def finish(self):
+        self.app.preferences["onboarded"] = True
+        self.app.save()
+        self.app.navigate("Core")
+
+    def _diagnostics(self, parent):
+        toolbar = ttk.Frame(parent)
+        toolbar.pack(fill="x")
+        output = text_box(parent)
+        button(toolbar, "Inspect Core", lambda: self.app.run(
+            "Run diagnostics", self.app.core.diagnostics, lambda result: show(output, result)))
+
+    def _preferences(self, parent):
+        for key, label in (("compact", "Compact controls"), ("reduced", "Reduce motion")):
+            variable = tk.BooleanVar(value=self.app.preferences[key])
+
+            def changed(name=key, flag=variable):
+                self.app.set_preference(name, flag.get())
+
+            ttk.Checkbutton(parent, text=label, variable=variable, command=changed).pack(anchor="w", pady=4)
+        ttk.Label(parent, text="Workspace, console tab and console height are restored on launch.",
+                  style="Muted.TLabel", wraplength=650).pack(anchor="w", pady=12)
+
+    def _updates(self, parent):
+        ttk.Label(parent, text=f"SKEVRO · Quasar Core {__version__}", style="Brand.TLabel").pack(anchor="w")
+        ttk.Label(parent, wraplength=640, justify="left", text=(
+            "Release checking and installer verification are unavailable in this build. "
+            "This application has no configured signed release channel. "
+            "Installed model selection and data are outside the application install folder.")
+        ).pack(anchor="w", pady=10)
+        heading(parent, "Release notes", "Desktop foundation")
+        ttk.Label(parent, wraplength=640, justify="left", text=(
+            "Includes local-model onboarding, persistent conversations, read-only project and audit inspection, "
+            "a bounded Knowledge graph and dockable technical console."
+        )).pack(anchor="w")

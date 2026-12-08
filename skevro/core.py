@@ -1,0 +1,139 @@
+"""Typed, in-process desktop calls to the authoritative Quasar services."""
+import sqlite3
+from contextlib import closing
+from dataclasses import asdict
+from pathlib import Path
+from types import SimpleNamespace
+
+from cassini import __version__
+from cassini.background import Background
+from cassini.background_research import inspect as research_status
+from cassini.config import ConfigError, load_config
+from cassini.knowledge_query import KnowledgeQuery
+from cassini.knowledge_types import screened
+from cassini.mission_records import inspect as mission_records
+from cassini.model_cli import command as models
+from cassini.model_settings import active, effective_config, profile_settings, state
+from cassini.project_decisions import history as decision_history
+from cassini.runtime import Quasar
+from cassini.runtime_contracts import Interaction
+
+MODEL_ACTIONS = {
+    "discover": {"runtime", "url"},
+    "connect": {"runtime", "url", "model", "gguf"},
+    "status": set(),
+    "test": {"prompt"},
+    "disconnect": set(),
+    "register": {"file", "checksum"},
+    "remove": {"id"},
+}
+
+
+class DesktopCore:
+    def __init__(self, data: Path, config: Path) -> None:
+        self.data = data
+        self.config = config
+
+    def legacy(self):
+        return load_config(self.config) if self.config.exists() else None
+
+    def model(self, action: str, **values) -> dict:
+        if action not in MODEL_ACTIONS or values.keys() != MODEL_ACTIONS[action]:
+            raise ValueError("Unsupported desktop model operation.")
+        if action == "status":
+            try:
+                legacy = self.legacy()
+            except ConfigError:
+                result = models(SimpleNamespace(action=action), self.data, None)
+                return dict(result, legacy_configuration_error="Check the legacy provider configuration.")
+            return models(SimpleNamespace(action=action), self.data, legacy)
+        legacy = self.legacy() if action == "test" else None
+        return models(SimpleNamespace(action=action, **values), self.data, legacy)
+
+    def diagnostics(self) -> dict:
+        with Quasar(self.data) as runtime:
+            return dict(runtime.status(), version=__version__, core="ready",
+                        database="SQLite", desktop_transport="in-process")
+
+    def conversations(self) -> list:
+        with Quasar(self.data) as runtime:
+            return [asdict(item) for item in runtime.conversations()[-100:]]
+
+    def turns(self, conversation: str) -> list:
+        with Quasar(self.data) as runtime:
+            return [asdict(turn) for turn in runtime.history(conversation, limit=40)]
+
+    def send(self, text: str, conversation: str | None) -> dict:
+        if len(text) > 8192:
+            raise ValueError("Messages are limited to 8192 characters.")
+        selected = active(state(self.data))
+        _, tokens, temperature = profile_settings(selected) if selected else (4096, 256, None)
+        with Quasar(self.data, effective_config(self.legacy(), selected)) as runtime:
+            return asdict(runtime.submit(Interaction(text, "chat", conversation,
+                                                      max_tokens=tokens, temperature=temperature)))
+
+    def knowledge(self, query: str, project: str) -> list:
+        with Quasar(self.data, self.legacy()) as runtime:
+            web = runtime.knowledge
+            return [asdict(item) for item in web.search(KnowledgeQuery(query, project or None, limit=30))]
+
+    def inspect_knowledge(self, key: str, project: str) -> dict:
+        with Quasar(self.data, self.legacy()) as runtime:
+            web = runtime.knowledge
+            scope = project or None
+            return dict(provenance=web.provenance(key, project=scope),
+                        edges=[asdict(edge) for edge in web.walk(key, project=scope, limit=16)])
+
+    def operations(self, project: str) -> dict:
+        with Quasar(self.data, self.legacy()) as runtime:
+            ops = runtime.operations
+            bg = Background(ops)
+            scheduler = bg.status()
+            scope = ops.scope(project or None)
+            events = _audit(ops.store.path, ops.owner, scope, 0)
+            screened(events, runtime._contains_key)
+            return dict(scheduler={key: scheduler[key] for key in ("live", "paused", "automatic", "profile")},
+                        jobs=ops.records(project=scope), events=events, owner=ops.owner, scope=scope)
+
+    def events(self, project: str, *, owner: str, after: int) -> list:
+        return _audit(self.data / "conversations.db", owner, project, after)
+
+    def inspect_job(self, project: str, job: str) -> dict:
+        with Quasar(self.data, self.legacy()) as runtime:
+            ops = runtime.operations
+            scope = project or None
+            receipt = ops.inspect(job, project=scope)
+            return dict(job=receipt, authorization=ops.authorization(job, project=scope),
+                        attempts=ops.records(project=scope, job=job, view="attempts"),
+                        audit=ops.records(project=scope, job=job, view="audit"))
+
+    def projects(self, project: str) -> dict:
+        with Quasar(self.data, self.legacy()) as runtime:
+            bg = Background(runtime.operations)
+            scope = bg.missions.scope(project)
+            with bg.ops.store.transaction(False) as db:
+                rows = db.execute("""SELECT id FROM m5_mission WHERE owner=? AND node=? AND project=?
+                    ORDER BY created DESC,id LIMIT 30""", (bg.ops.owner, bg.ops.store.node, scope))
+                keys = [row[0] for row in rows]
+            return dict(missions=[bg.missions.inspect(scope, key) for key in keys],
+                        decisions=decision_history(bg.missions, scope))
+
+    def inspect_mission(self, project: str, key: str) -> dict:
+        with Quasar(self.data, self.legacy()) as runtime:
+            bg = Background(runtime.operations)
+            service = bg.missions
+            return {view: mission_records(service, project, key, view)
+                    for view in ("progress", "checkpoints", "grants", "audit")}
+
+    def research(self, project: str, key: str) -> dict:
+        with Quasar(self.data, self.legacy()) as runtime:
+            return research_status(Background(runtime.operations), project, key)
+
+
+def _audit(path: Path, owner: str, project: str, after: int) -> list:
+    with closing(sqlite3.connect(path.absolute().as_uri() + "?mode=ro", uri=True, timeout=0.2)) as db:
+        db.row_factory = sqlite3.Row
+        records = db.execute("""SELECT a.seq,a.kind,a.at,a.job FROM op_audit a
+            JOIN op_job j ON j.id=a.job WHERE j.owner=? AND j.project=? AND a.seq>?
+            ORDER BY a.seq DESC LIMIT 25""", (owner, project, after))
+        return [dict(row) for row in records]

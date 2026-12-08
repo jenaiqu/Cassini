@@ -1,0 +1,67 @@
+"""A persistent native split that can dock the console beside or below the workspace."""
+from tkinter import ttk
+
+
+class Dock:
+    def __init__(self, root, app, preferences):
+        self.app = app
+        self.preferences = preferences
+        self.location = preferences["dock"]
+        self.visible = preferences["console"]
+        self.maximized = False
+        self.panes = {name: ttk.Panedwindow(root, orient=orientation)
+                      for name, orientation in (("bottom", "vertical"), ("right", "horizontal"))}
+        self.body = ttk.Frame(root)
+        self.console = ttk.Frame(root, padding=(10, 3))
+        self.pane = self.panes[self.location]
+        self._attach()
+
+    def _attach(self):
+        self.pane.pack(fill="both", expand=True)
+        self.pane.add(self.body, weight=4)
+        if self.visible:
+            self.pane.add(self.console, weight=1)
+            self.app.after(0, self.restore)
+
+    def restore(self):
+        if not self.visible:
+            return
+        if self.maximized:
+            self.pane.sashpos(0, 105 if self.location == "bottom" else 165)
+            return
+        span = self.pane.winfo_height() if self.location == "bottom" else self.pane.winfo_width()
+        preferred = self.preferences["split" if self.location == "bottom" else "right_split"]
+        self.pane.sashpos(0, min(preferred, max(220, span - 110)))
+
+    def remember(self):
+        if self.visible and not self.maximized and self.pane.sashpos(0) >= 220:
+            key = "split" if self.location == "bottom" else "right_split"
+            self.preferences[key] = self.pane.sashpos(0)
+
+    def move(self):
+        self.remember()
+        if self.visible:
+            self.pane.forget(self.console)
+        self.pane.forget(self.body)
+        self.pane.pack_forget()
+        self.location = "right" if self.location == "bottom" else "bottom"
+        self.preferences["dock"] = self.location
+        self.pane = self.panes[self.location]
+        self.maximized = False
+        self._attach()
+
+    def toggle(self):
+        if self.visible:
+            self.remember()
+            self.pane.forget(self.console)
+        else:
+            self.pane.add(self.console, weight=1)
+            self.app.after(0, self.restore)
+        self.visible = not self.visible
+
+    def maximize(self):
+        if not self.visible:
+            self.toggle()
+        self.remember()
+        self.maximized = not self.maximized
+        self.restore()
