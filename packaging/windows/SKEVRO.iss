@@ -17,7 +17,10 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 MinVersion=10.0.22000
 OutputBaseFilename=SKEVRO-{#AppVersion}-Setup
-SetupIconFile=skevro.ico
+#ifdef BrandIcon
+SetupIconFile={#BrandIcon}
+#endif
+VersionInfoVersion={#AppVersion}.0
 UninstallDisplayIcon={app}\SKEVRO.exe
 Compression=lzma2
 SolidCompression=yes
