@@ -44,7 +44,7 @@ try {
         Write-Warning "SKEVRO icon unavailable or invalid. Using default executable and installer icons."
     }
     Invoke-Checked "install pinned build dependencies" $BuildPython @("-m", "pip", "install",
-        "--requirement", "$PSScriptRoot\requirements.txt")
+        "--require-hashes", "--only-binary=:all:", "--requirement", "$PSScriptRoot\requirements.txt")
     Invoke-Checked "bundle the desktop application" $BuildPython (@("-m", "PyInstaller", "--noconfirm", "--clean",
         "--windowed", "--onedir", "--name", "SKEVRO", "--paths", $Project, "--version-file", $Metadata,
         "--distpath", "$Build\dist", "--workpath", "$Build\work", "--specpath", $Build,

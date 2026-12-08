@@ -2,7 +2,23 @@
 
 **Install SKEVRO → open its shortcut → discover and select a model → test it → start using Quasar.**
 
-This is the intended Windows workflow. The checkout includes desktop source and the Windows build recipe. No Windows installer was built or run during this Linux session.
+## Download a compiled Windows test installer
+
+1. Open the repository’s **Actions** tab and select **SKEVRO Windows installer (test)**.
+2. Open the successful run for the intended commit. In **Artifacts**, download `SKEVRO-0.0.1-Windows-x64-TEST-<commit>`.
+3. Extract the artifact ZIP. It contains the compiled `SKEVRO-0.0.1-Setup.exe` and `SHA256SUMS.txt`.
+4. Verify the file’s SHA-256 matches the checksum and the value in the run summary, then run the installer.
+5. Keep the desktop shortcut option selected and launch **SKEVRO** from the shortcut or Start menu.
+
+The installed app bundles Python and Tcl/Tk. It requires no local compiler, development environment, or cloud account. The installer includes no model downloads. The acceptance installer is unsigned and Windows SmartScreen may warn about it. Keep Windows protections enabled and follow your device’s policy.
+
+### Trigger or promote a build
+
+A repository writer must first publish the workflow on the default branch with the original `4fcfe72` commit in its history. Then choose **Actions → SKEVRO Windows installer (test) → Run workflow** and select the branch containing the reviewed commit. The normal GitHub run summary links to the compiled artifact after validation. The workflow also runs for `skevro-v0.0.1` when explicitly pushed. Both triggers produce test artifacts only, with 30-day retention.
+
+To promote a verified artifact, an authorized maintainer should complete the Windows acceptance checklist, create a GitHub Release for the exact tested commit, attach the verified installer and checksum, describe its acceptance and signing status, and explicitly publish the release. If the installer is signed after the test run, verify the signature, regenerate its checksum and retest the signed file before publishing.
+
+CI is configured to run applicable tests, install and uninstall silently on the disposable runner, check shortcuts and profile retention, and exercise bundled Tcl, SQLite FTS5 and Core initialization with Python removed from the executable search path. Installer and uninstall logs are uploaded separately when available. Clean Windows 11 GUI, upgrade, SmartScreen and live-model acceptance still require a real workstation test.
 
 ## Using an installed build
 
