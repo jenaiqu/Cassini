@@ -64,7 +64,8 @@ class Stream:
         try:
             connection.connect()
             with self.lock:
-                self.socket = connection.sock
+                # HTTPConnection closes its handle when the response owns the stream.
+                self.socket = connection.sock.dup()
             self.check()
             connection.request("POST", target.path, body=json.dumps(payload).encode(), headers=dict(headers))
             with connection.getresponse() as response:
@@ -77,7 +78,9 @@ class Stream:
             raise
         finally:
             with self.lock:
-                self.socket = None
+                if self.socket:
+                    self.socket.close()
+                    self.socket = None
             connection.close()
 
     def read_body(self, response, meta: dict) -> bytes:
