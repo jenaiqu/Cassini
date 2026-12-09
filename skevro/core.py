@@ -64,6 +64,15 @@ class DesktopCore:
         with Quasar(self.data) as runtime:
             return [asdict(turn) for turn in runtime.history(conversation, limit=40)]
 
+    def chat_model(self) -> dict:
+        selected = active(state(self.data))
+        if selected:
+            _, limit, _ = profile_settings(selected)
+            return dict(model=selected["model"], runtime=selected["runtime"],
+                        profile=selected["profile"], output_tokens=limit)
+        config = self.legacy()
+        return dict(runtime="Configured providers" if config and config.roles.get("chat") else "No model selected")
+
     def send(self, text: str, conversation: str | None) -> dict:
         if len(text) > 8192:
             raise ValueError("Messages are limited to 8192 characters.")
@@ -73,10 +82,10 @@ class DesktopCore:
             result = runtime.submit(Interaction(text, "chat", conversation, max_tokens=tokens, temperature=temperature))
         return dict(asdict(result), inference_diagnostics=outcome_details(result, attempts))
 
-    def knowledge(self, query: str, project: str) -> list:
+    def knowledge(self, query: str, project: str, *, kind: str | None = None) -> list:
         with Quasar(self.data, self.legacy()) as runtime:
             web = runtime.knowledge
-            return [asdict(item) for item in web.search(KnowledgeQuery(query, project or None, limit=30))]
+            return [asdict(item) for item in web.search(KnowledgeQuery(query, project or None, kind=kind, limit=30))]
 
     def inspect_knowledge(self, key: str, project: str) -> dict:
         with Quasar(self.data, self.legacy()) as runtime:

@@ -1,30 +1,37 @@
 """Operator workspaces over real Quasar conversation and inspection calls."""
 import json
 import tkinter as tk
+from datetime import datetime, timezone
 from tkinter import simpledialog, ttk
 
 from cassini.inference_diagnostics import reply_hint
+from cassini.knowledge_types import KINDS
 
-from skevro.widgets import BLACK, LINE, MONO, MUTED, WHITE, append_text, button, field, heading, rows, show, table, text_box
+from skevro.inspector import core_panes
+from skevro.transcript import Transcript
+from skevro.widgets import BLACK, LINE, MONO, MUTED, WHITE, button, field, heading, rows, show, table, text_box
 
 
 def core(app, parent):
-    heading(parent, "Core", "Conversations and local inference")
-    bar = ttk.Frame(parent)
-    bar.pack(fill="x", pady=(0, 8))
-    history = ttk.Combobox(bar, state="readonly", width=35)
+    area, inspector = core_panes(app, parent)
+    bar = ttk.Frame(area)
+    bar.pack(fill="x", pady=(0, 7))
+    history = ttk.Combobox(bar, state="readonly", width=28)
     history.pack(side="left", padx=(0, 7))
-    transcript = _conversation_view(app, bar, parent)
+    transcript = Transcript(area)
+    _conversation_controls(app, bar, transcript)
 
     def display(items):
-        show(transcript, _transcript(items))
-        transcript.see("end")
+        transcript.reset(items)
+        inspector.show_conversation(app.conversation)
 
     def refresh():
-        def loaded(items):
+        def loaded(result):
+            items, model = result
+            inspector.model(model)
             history.configure(values=[item["id"] for item in reversed(items)])
             history.set(app.conversation or "")
-        app.run("Load conversations", app.core.conversations, loaded, quiet=True)
+        app.run("Load conversations", lambda: (app.core.conversations(), app.core.chat_model()), loaded, quiet=True)
 
     def choose(_event=None):
         if app.pending is not None:
@@ -36,13 +43,14 @@ def core(app, parent):
             app.run("Open conversation", lambda: app.core.turns(key),
                     lambda items: (display(items), refresh()), quiet=True)
         else:
-            show(transcript, "Start a conversation below.")
+            transcript.empty("Start a conversation below.")
+            inspector.show_conversation(None)
 
     button(bar, "New conversation", lambda: (history.set(""), choose()))
-    _composer(app, parent, transcript, history, refresh)
+    _composer(app, area, transcript, history, refresh, inspector)
     history.bind("<<ComboboxSelected>>", choose)
     history.set(app.conversation or "")
-    show(transcript, "Loading conversation…" if app.conversation else "Start a conversation below.")
+    transcript.empty("Loading conversation…" if app.conversation else "Start a conversation below.")
     _restore_history(app, history, choose, refresh)
 
 
@@ -57,8 +65,8 @@ def _restore_history(app, history, choose, refresh):
         refresh()
 
 
-def _conversation_view(app, bar, parent):
-    transcript = text_box(parent)
+def _conversation_controls(app, bar, transcript):
+    view = transcript.view
 
     def find():
         if app.space != "Core":
@@ -66,28 +74,29 @@ def _conversation_view(app, bar, parent):
         needle = simpledialog.askstring("Find in conversation", "Find text in the visible conversation:",
                                         parent=app.root)
         if needle:
-            start = "sel.last" if transcript.tag_ranges("sel") else "1.0"
-            at = transcript.search(needle, start, nocase=True) or transcript.search(needle, "1.0", nocase=True)
+            start = "sel.last" if view.tag_ranges("sel") else "1.0"
+            at = view.search(needle, start, nocase=True) or view.search(needle, "1.0", nocase=True)
             if at:
-                transcript.tag_remove("sel", "1.0", "end")
-                transcript.tag_add("sel", at, f"{at}+{len(needle)}c")
-                transcript.see(at)
-                transcript.focus_set()
+                view.tag_remove("sel", "1.0", "end")
+                view.tag_add("sel", at, f"{at}+{len(needle)}c")
+                view.see(at)
+                view.focus_set()
             else:
                 app.status.configure(text="No matching text in this conversation.")
     button(bar, "Find", find)
     app.root.bind("<Control-f>", lambda _: find())
-    return transcript
+    button(bar, "Latest", transcript.latest)
 
 
 def _transcript(items):
     return "\n\n".join(f"YOU\n{item['request']}\n\nQUASAR\n{item['reply'] or '[' + item['status'] + ']'}"
-                       for item in items)[-60000:]
+                       for item in items)
 
 
-def _composer(app, parent, transcript, history, refresh):
+def _composer(app, parent, transcript, history, refresh, inspector):
     composer = ttk.Frame(parent)
     composer.pack(fill="x", pady=(9, 0))
+    ttk.Label(composer, text="Message", style="Muted.TLabel").pack(side="left", padx=(0, 8))
     prompt = ttk.Entry(composer)
     prompt.pack(side="left", fill="x", expand=True, padx=(0, 7))
 
@@ -103,21 +112,27 @@ def _composer(app, parent, transcript, history, refresh):
         def response(result):
             history.set(app.conversation)
             detail = _reply_detail(app, result)
-            append_text(transcript, f"\n\nYOU\n{message}\n\nQUASAR\n{detail}", limit=60000)
+            transcript.add("You", message)
+            transcript.add("Quasar", detail)
+            inspector.show_conversation(app.conversation)
+            inspector.report(result)
             refresh()
 
         def failed(error):
             if not prompt.get():
                 prompt.insert(0, message)
             app.status.configure(text="Message could not be sent")
+            inspector.note("Request failed")
             app.alert(error)
 
         if app.run("Send message", lambda: app.core.send(message, conversation), response,
                    retain=retain, failure=failed):
             prompt.delete(0, "end")
+            inspector.note("Generating…")
 
     button(composer, "Send", send)
     prompt.bind("<Return>", lambda _: send())
+    app.root.bind("<Control-l>", lambda _: prompt.focus_set() if app.space == "Core" else None)
 
 
 def _reply_detail(app, result):
@@ -130,9 +145,15 @@ def _reply_detail(app, result):
     if error or result["persistence_error"] or result["ledger_errors"]:
         app.console.append("Diagnostics", json.dumps(diagnostic))
     detail = answer or reply_hint(diagnostic) or actions.get(error, f"Inference ended with {error or 'no response'}.")
+    if (result.get("response") or {}).get("finish_reason") == "length":
+        detail += "\n\n[The model reached its output limit.]"
     if result["persistence_error"] or result["ledger_errors"]:
         detail += "\nOne or more records could not be saved."
     return detail
+
+
+def utc(value):
+    return datetime.fromtimestamp(value, timezone.utc).strftime("%Y-%m-%d %H:%M")
 
 
 def operations(app, parent):
@@ -142,7 +163,8 @@ def operations(app, parent):
     project = field(bar, "Project")
     summary = ttk.Label(parent, text="Enter a project or inspect the default scope.")
     summary.pack(anchor="w")
-    tree = table(parent, [("cap", "Capability", 220), ("state", "State", 160), ("id", "Job ID", 260)])
+    tree = table(parent, [("cap", "Capability", 165), ("state", "State", 125),
+                          ("created", "Created (UTC)", 140), ("id", "Job ID", 200)])
     details = text_box(parent, height=7)
     scope = [""]
 
@@ -154,7 +176,7 @@ def operations(app, parent):
             worker = result["scheduler"]
             worker_state = "Active" if worker["live"] else "Paused" if worker["paused"] else "Offline"
             summary.configure(text=f"Worker {worker_state}  ·  {worker['profile']}  ·  {len(result['jobs'])} displayed jobs")
-            rows(tree, [(job["id"], (job["cap"], job["state"], job["id"])) for job in result["jobs"]])
+            rows(tree, [(job["id"], (job["cap"], job["state"], utc(job["created"]), job["id"])) for job in result["jobs"]])
             show(details, "Select a job to inspect permissions, attempts and audit.")
             app.watch_events(result["scope"], result["owner"], result["events"])
         app.run("Read operations", lambda: app.core.operations(selected), display)
@@ -207,7 +229,10 @@ def knowledge(app, parent):
     bar = ttk.Frame(parent)
     bar.pack(fill="x", pady=(0, 8))
     project = field(bar, "Project")
-    query = field(bar, "Search", 28)
+    query = field(bar, "Search", 20)
+    kind = ttk.Combobox(bar, values=("All kinds", *KINDS), state="readonly", width=12)
+    kind.set("All kinds")
+    kind.pack(side="left", padx=(0, 7))
     split = ttk.Panedwindow(parent, orient="horizontal")
     split.pack(fill="both", expand=True)
     left, right = ttk.Frame(split), ttk.Frame(split)
@@ -220,13 +245,14 @@ def knowledge(app, parent):
 
     def search():
         words, selected = query.get(), project.get()
+        selected_kind = kind.get() if kind.get() in KINDS else None
 
         def display(items):
             scope[0] = selected
             rows(tree, [(row["id"], (row["kind"], row["text"][:130])) for row in items])
             graph.delete("all")
             show(details, f"{len(items)} records. Select one to inspect its provenance.")
-        app.run("Search knowledge", lambda: app.core.knowledge(words, selected), display)
+        app.run("Search knowledge", lambda: app.core.knowledge(words, selected, kind=selected_kind), display)
 
     def inspect(_event):
         if tree.selection():

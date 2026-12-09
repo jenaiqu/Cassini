@@ -1,0 +1,66 @@
+"""Optional right-hand Core inspector, populated from real local state."""
+from tkinter import ttk
+
+from skevro.widgets import button
+
+
+class Inspector:
+    def __init__(self, pane):
+        self.panel = ttk.Frame(pane, style="Rail.TFrame", padding=12)
+        ttk.Label(self.panel, text="SESSION INSPECTOR", style="Rail.TLabel").pack(anchor="w")
+        self.selection = self.label("Selected model will appear here")
+        self.conversation = self.label("New conversation")
+        self.request = self.label("Idle")
+        self.metrics = self.label("")
+
+    def label(self, text):
+        label = ttk.Label(self.panel, text=text, style="Rail.TLabel", wraplength=215, justify="left")
+        label.pack(fill="x", pady=(8, 4))
+        return label
+
+    def model(self, model):
+        selected = model.get("model")
+        detail = (f"{selected}\n{model['runtime']} / {model['profile']}\nOutput budget {model['output_tokens']} tokens"
+                  if selected else model["runtime"])
+        self.selection.configure(text=detail)
+
+    def show_conversation(self, key):
+        self.conversation.configure(text=f"Conversation {key[:12]}" if key else "New conversation")
+
+    def note(self, text):
+        self.request.configure(text=text)
+        self.metrics.configure(text="")
+
+    def report(self, result):
+        self.note("Request failed" if result["error"] else "Response received")
+        response = result.get("response") or {}
+        usage = response.get("usage")
+        if usage:
+            self.metrics.configure(text=f"{usage['prompt_tokens']} prompt tokens\n"
+                                        f"{usage['completion_tokens']} generated tokens")
+
+
+def core_panes(app, parent):
+    bar = ttk.Frame(parent)
+    bar.pack(fill="x", pady=(0, 7))
+    ttk.Label(bar, text="Core", style="Title.TLabel").pack(side="left")
+    pane = ttk.Panedwindow(parent, orient="horizontal", style="Work.TPanedwindow")
+    pane.pack(fill="both", expand=True)
+    area = ttk.Frame(pane, padding=(0, 0, 7, 0))
+    pane.add(area, weight=4)
+    inspector = Inspector(pane)
+
+    def toggle():
+        visible = str(inspector.panel) in pane.panes()
+        if visible:
+            pane.forget(inspector.panel)
+        else:
+            pane.add(inspector.panel, weight=1)
+        app.preferences["inspector"] = not visible
+        control.configure(text="Hide inspector" if not visible else "Show inspector")
+        app.schedule_save()
+
+    control = button(bar, "Show inspector", toggle, "right")
+    if app.preferences["inspector"]:
+        toggle()
+    return area, inspector

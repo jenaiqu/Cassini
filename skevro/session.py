@@ -93,7 +93,8 @@ def checked_layout(value: dict) -> dict:
     width, height = map(int, geometry.split("x"))
     if width < 640 or height < 400:
         geometry = "1120x760"
-    return dict(dock="right" if value.get("dock") == "right" else "bottom",
+    return dict(inspector=value.get("inspector") is not False,
+                dock="right" if value.get("dock") == "right" else "bottom",
                 right_split=right_split if type(right_split) is int and 220 <= right_split <= 4000 else 625,
                 space=space if space in WORKSPACES else "Core",
                 tab=tab if tab in TABS else "Events",
