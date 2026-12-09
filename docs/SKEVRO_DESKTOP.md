@@ -4,11 +4,11 @@
 
 ## Download a compiled Windows test installer
 
-The 0.0.4 startup build passed the Windows Server 2022 installation and packaged-asset checks. [Download the compiled test installer](https://github.com/jenaiqu/Cassini/actions/runs/48224398300/artifacts/16245874460) · [Build logs](https://github.com/jenaiqu/Cassini/actions/runs/48224398300)
+The 0.0.5 test build passed the Windows Server 2022 installer checks, including an in-place upgrade from 0.0.4. [Download the compiled test installer](https://github.com/jenaiqu/Cassini/actions/runs/48226819657/artifacts/16246909589) · [Build logs](https://github.com/jenaiqu/Cassini/actions/runs/48226819657)
 
 1. Open the repository’s **Actions** tab and select **SKEVRO Windows installer (test)**.
-2. Open the successful run for the intended commit. In **Artifacts**, download `SKEVRO-0.0.4-Windows-10-11-x64-TEST-<commit>`.
-3. Extract the artifact ZIP. It contains the compiled `SKEVRO-0.0.4-Setup.exe` and `SHA256SUMS.txt`.
+2. Open the successful run for the intended commit. In **Artifacts**, download `SKEVRO-0.0.5-Windows-10-11-x64-TEST-<commit>`.
+3. Extract the artifact ZIP. It contains the compiled `SKEVRO-0.0.5-Setup.exe` and `SHA256SUMS.txt`.
 4. Verify the file’s SHA-256 matches the checksum and the value in the run summary, then run the installer.
 5. Keep the desktop shortcut option selected and launch **SKEVRO** from the shortcut or Start menu.
 
@@ -16,7 +16,7 @@ The test installer targets Windows 10 22H2 (build 19045) and later on compatible
 
 ### Trigger or promote a build
 
-A repository writer must first publish the workflow on the default branch with the reviewed application candidate (`3b4232f`) in its history. Then choose **Actions → SKEVRO Windows installer (test) → Run workflow** and select the branch containing the reviewed commit. The normal GitHub run summary links to the compiled artifact after validation. The workflow also runs for `skevro-v0.0.4` when explicitly pushed. Both triggers produce test artifacts only, with 30-day retention.
+A repository writer must first publish the workflow on the default branch with the reviewed application candidate (`e553158`) in its history. Then choose **Actions → SKEVRO Windows installer (test) → Run workflow** and select the branch containing the reviewed commit. The normal GitHub run summary links to the compiled artifact after validation. The workflow also runs for `skevro-v0.0.5` when explicitly pushed. Both triggers produce test artifacts only, with 30-day retention.
 
 To promote a verified artifact, an authorized maintainer should complete the Windows acceptance checklist, create a GitHub Release for the exact tested commit, attach the verified installer and checksum, describe its acceptance and signing status, and explicitly publish the release. If the installer is signed after the test run, verify the signature, regenerate its checksum and retest the signed file before publishing.
 
@@ -24,7 +24,7 @@ CI is configured to run applicable tests, install and uninstall silently on the 
 
 ## Using an installed build
 
-1. Run `SKEVRO-0.0.4-Setup.exe` and leave the optional desktop shortcut selected. The Start menu shortcut is always installed.
+1. Run `SKEVRO-0.0.5-Setup.exe` and leave the optional desktop shortcut selected. The Start menu shortcut is always installed.
 2. Open **SKEVRO**. It starts the Quasar Core inside the application and opens the previous workspace or first-run model setup.
 3. If you already have a running Ollama service, choose **Discover**, select an installed model, choose **Use model**, and select **Test**. For an existing llama.cpp server, choose **llama.cpp** before discovery. The desktop uses each supported runtime's default loopback port.
 4. If Ollama is missing, **Get Ollama** opens its official Windows download page. Runtime installation and model downloads are separate, explicit actions. SKEVRO can finish setup without either.
@@ -50,7 +50,7 @@ From the checkout on the build host:
 & .\packaging\windows\build.ps1
 ```
 
-The script pins PyInstaller, verifies SQLite FTS5 and runs the Inno Setup compiler. The expected artifact is `build\skevro-windows\installer\SKEVRO-0.0.4-Setup.exe`. It prints a SHA-256 hash for artifact comparison. A hash alone does not authenticate a release. A production installer requires the release certificate and trusted publisher setup. No signing key or update channel is configured in this repository.
+The script pins PyInstaller, verifies SQLite FTS5 and runs the Inno Setup compiler. The expected artifact is `build\skevro-windows\installer\SKEVRO-0.0.5-Setup.exe`. It prints a SHA-256 hash for artifact comparison. A hash alone does not authenticate a release. A production installer requires the release certificate and trusted publisher setup. No signing key or update channel is configured in this repository.
 
 ## Clean-machine acceptance
 
@@ -67,7 +67,7 @@ Use a Windows 10 22H2 or Windows 11 x64 VM or disposable account with no Python,
 
 Local verification used Linux with an isolated X11 display and deterministic loopback model responses. Idle Core-ready boot, the GUI model workflow, persistence, crash lock recovery and startup failure/retry have regression coverage. The Windows CI results and outstanding clean-machine checks for the latest candidate are recorded below. No live model inference was measured.
 
-Current layout support includes a resizable console that docks at the bottom or right, tab groups, maximization and workspace presets. Materials beyond the console remain in their workspaces. Arbitrary panel rearrangement and floating panels are outstanding. Knowledge graphs show a bounded neighborhood and let the user inspect relationships. Approval screens are read-only. Automatic update checking, signed release verification, rollback and installation require a trusted release channel and Windows integration work. The Updates tab exposes version and release availability without accepting unsigned installers.
+Current layout support includes a resizable console that docks at the bottom or right, tab groups, maximization and workspace presets. Materials beyond the console remain in their workspaces. Arbitrary panel rearrangement and floating panels are outstanding. Knowledge graphs show a bounded neighborhood and let the user inspect relationships. Approval screens are read-only. Systems → Updates checks for official releases at the owner's request and can hand a verified installer to Windows Setup. [Updates and rollback](SKEVRO_UPDATES.md)
 
 ### Linux timing sample
 
@@ -157,3 +157,31 @@ Run `python -m tools.skevro_bench` using a Tk display. The historical 0.0.2 Linu
 | Conversation query median, ms | 5.89 | 5.03–6.20 |
 
 The baseline measured insertion of a single plain-text transcript blob. The candidate renders actual message tags, code spans and copy targets. Rendering the 59,800-character test transcript took 22.64–23.55 ms median across two runs. The workload difference prevents a direct baseline comparison. These samples do not measure Windows client startup, GPU use, live inference or long-running responsiveness.
+
+## Workstation completion in 0.0.5
+
+- Navigation uses a different accent for each workspace. Copper and cyan distinguish speakers. Status and job colors distinguish running, complete, blocked and failed work. The style keeps SKEVRO's high-density layout and ASCII archer.
+- Workspace switches ease into place and restore focus to the previous control. New replies briefly accent their speaker label. **Reduce motion** applies to workspace, conversation and startup motion. The Code console shows stationary reference excerpts, separate from live events. The Windows launcher opts into system DPI awareness.
+- Core styles list markers, inline code, headings, and literal math expressions. **Remember unsent input on this device** is optional. Windows uses user-scoped DPAPI; Linux requires a private directory and owner-only file. Drafts remain separate from the shared Core stores.
+- Selected managed Ollama connections stream visible final-answer text from the actual provider and support **Stop**. Streaming is currently limited to a keyless managed Ollama connection without legacy configuration. Other adapters continue to deliver completed responses. Partial output is transient and discarded when cancelled. The existing Core still owns turn persistence and provider policy.
+- Operations exposes creation, latest attempt start and finish times, disposition and audit state. **Queue** and **Cancel job** use the existing scoped job service after confirmation. The CLI remains authoritative for owner approval. Knowledge and Projects retain their actual evidence, relationship and mission views.
+
+[Publishing updates and recovery](SKEVRO_UPDATES.md)
+
+### 0.0.5 before and after timings
+
+Linux X11, Python 3.12.14, SQLite 3.53.1. The same `python -m tools.skevro_bench` harness ran against `202f0cc` and 0.0.5 using disposable profiles. The transcript sample contains 40 turns and 150,801 displayed characters, including one 91,000-character code block. Event timing ends on the debounced screen update. Workspace and panel timing covers dispatch and geometry processing. Startup includes the required archer animation.
+
+| Workload | 0.0.4 | 0.0.5 |
+| --- | ---: | ---: |
+| First process to ready workspace, ms | 2085.07 | 2095.65 |
+| Median across five reopens, ms | 2031.21 | 2059.59 |
+| 40-turn rich transcript median, ms | 23.76 | 26.53 |
+| 500 events, ms | 9.37 | 9.59 |
+| 2,000 events, ms | 8.30 | 8.29 |
+| Twelve workspace switches, ms | 19.83 | 23.35 |
+| Twenty console open/close cycles, ms | 153.46 | 152.92 |
+| Idle process RSS, KiB | 46,568 | 46,344 |
+| Process RSS after five transcript renders, KiB | 48,812 | 48,716 |
+
+The new presentation entails a small rendering cost in this sample. The timing does not measure genuine model throughput or Windows client behavior. A native X11 test with a deterministic HTTP fixture checked progressive output, final turn persistence, and discarding an interrupted partial response.

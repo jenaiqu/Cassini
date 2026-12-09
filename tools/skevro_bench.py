@@ -38,7 +38,10 @@ def workload(app, backend):
         conversation = runtime._store.create(None).id
         for i in range(40):
             turn = runtime._store.start(conversation, f"Fixture question {i} " * 30)
-            runtime._store.finish(conversation, turn, reply=f"Fixture answer {i} " * 50)
+            reply = f"Fixture answer {i} " * 50
+            if i == 39:
+                reply += "\n```python\n" + "print('fixture response')\n" * 3500 + "```"
+            runtime._store.finish(conversation, turn, reply=reply)
     turns = backend.turns(conversation)
     window = tk.Toplevel(root)
     window.geometry("800x550")
@@ -49,22 +52,34 @@ def workload(app, backend):
         view.reset(turns)
         root.update_idletasks()
 
-    def burst():
-        app.console.tabs.select(0)
-        root.update()
-        for i in range(500):
-            app.console.append("Events", f"Fixture event {i:04d} " + "x" * 100)
-        # Include delivery of one debounced screen update.
-        pump(root, lambda: "Fixture event 0499" in app.console.views["Events"].get("1.0", "end"))
-        root.update_idletasks()
-
     renders = [timed(render) for _ in range(5)]
     characters = len(view.view.get("1.0", "end-1c"))
+    memory = rss()
     window.destroy()
     return dict(conversation_render_ms=renders, conversation_render_chars=characters,
-                console_500_ms=timed(burst),
+                render_rss=memory, console_500_ms=timed(lambda: burst(app, 500)),
+                console_2000_ms=timed(lambda: burst(app, 2000)),
+                panel_20_cycles_ms=timed(lambda: cycle_panels(app)),
                 conversation_query_ms=[timed(lambda: backend.turns(conversation)) for _ in range(5)],
                 workspace_switch_ms=timed(lambda: switch(app)))
+
+
+def burst(app, count):
+    app.console.tabs.select(0)
+    app.root.update()
+    for index in range(count):
+        app.console.append("Events", f"Fixture {count}/{index} " + "x" * 100)
+    view = app.console.views["Events"]
+    pump(app.root, lambda: f"Fixture {count}/{count-1} " in view.get("1.0", "end"))
+    app.root.update_idletasks()
+
+
+def cycle_panels(app):
+    for _ in range(20):
+        app.toggle_console()
+        app.root.update()
+        app.toggle_console()
+        app.root.update()
 
 
 def switch(app):

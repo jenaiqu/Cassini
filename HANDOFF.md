@@ -1,37 +1,39 @@
 ## Done
 
-- `3b4232f` starts the archer animation once the splash is visible. Normal startup plays all 15 frames with a combined hold of 1.64 seconds. Core and provider checks start concurrently. The workspace opens after the animation and the required Core checks both finish.
-- Code excerpts appear progressively in a fixed upper-right panel. A separate lower panel shows live startup checks. Early Core completion, slow Core completion, reduced motion and close during playback were exercised with a disposable X11 profile.
-- `6979933` pinned the Windows 0.0.4 test installer to this application revision.
+- `9bb826a` added the SKEVRO 0.0.5 workspace color accents, reduced-motion transitions, stationary reference console, focus restoration, formatted transcript details, and opt-in protected draft recovery. Core now streams final-answer text from keyless managed Ollama sessions and can stop that connection. Other providers keep completed-response delivery. Operations shows audited attempt state and timestamps and exposes confirmed queue and cancel actions through the existing scoped service.
+- `e553158` replaced cross-thread socket shutdown with portable, cancellable polling of the HTTP response. The first two Windows runs exposed the blocked read on ordinary close-delimited responses. The cancellation test remained intact.
+- `b567fad` pinned the restored Windows acceptance build. The update panel checks official GitHub Releases on request, checks size and SHA-256, requires a valid Authenticode signature, and exits the desktop before handing a verified installer to Windows Setup.
 
-Windows Server 2022 built, installed and uninstalled the test installer and checked the packaged Core and profile preservation. The downloaded executable matched SHA-256 `6c4407caa4a8d2d8e730972e9c613d2bf2e7326513e03598f956af8eb8ae71f0`.
+[Publishing signed updates and recovering a previous version](docs/SKEVRO_UPDATES.md) · [Desktop behavior and performance](docs/SKEVRO_DESKTOP.md#workstation-completion-in-005)
 
-[Installer artifact](https://github.com/jenaiqu/Cassini/actions/runs/48224398300/artifacts/16245874460) · [Build results](https://github.com/jenaiqu/Cassini/actions/runs/48224398300)
+The Windows Server 2022 runner installed 0.0.4 and upgraded it in place to 0.0.5. It verified shortcut targets, bundled dependencies, the packaged Core, uninstall and preservation of a disposable profile. The downloaded installer SHA-256 is `1bf6a02c12c3609d06d01edf2b6784a133db78a2f01eded015f3c82a453ce0dc`.
+
+[Windows installer](https://github.com/jenaiqu/Cassini/actions/runs/48226819657/artifacts/16246909589) · [Build logs](https://github.com/jenaiqu/Cassini/actions/runs/48226819657)
 
 ## Blocked
 
-Native Windows 10 and 11 client visuals, upgrades and live-model inference still need a workstation test. The Windows acceptance installer is unsigned.
+No stable SKEVRO release or production code-signing certificate was available. In-app installation of a real signed release remains an owner acceptance item. The acceptance installer is unsigned. Windows 10 client visuals, mixed-DPI monitors, live Ollama generation, and recovery via an older installer remain unverified.
 
 ## Test result
 
-Linux X11 full suite
+Linux X11 full regression
 
 ```text
-846 passed, 6 skipped in 53.90s
+854 passed, 6 skipped in 53.92s
 ```
 
-Windows Server 2022 targeted suite
+Windows Server 2022 targeted regression
 
 ```text
-77 passed, 5 skipped in 51.15s
+85 passed, 5 skipped in 51.70s
 ```
 
-A normal X11 launch with a ready Core displayed every pose and restored the workspace in 1.80 seconds. The offline preview played all phases on a mobile-size viewport. Ruff, size checks, compilation, workflow lint and frozen-file comparisons passed. Existing tests and specs are unchanged.
+A native X11 fixture verified intermediate provider output, final reply persistence, and cancellation without storing the partial response. The update checks covered digest mismatches, cleanup, unexpected redirects, signature refusal and a synthetic successful installer handoff. Ruff, file and function limits, compilation, workflow lint and frozen contract comparisons passed. The baseline and candidate both handled 2,000 fixture events in approximately 8 ms in the same Linux X11 test. Rendering the 150,801-character transcript took about 24 ms before and 27 ms after.
 
 ## Deviations
 
-Normal startup now intentionally waits for the full display. The **Reduce motion** setting remains available and shows the final pose without the animation wait. Required Core failures remain visible with a Retry action.
+Windows enables system DPI awareness. Live streamed text is available for the supported managed Ollama configuration. The GUI does not issue grants, approve actions or launch automatic updates. Signature verification used deterministic fixtures where production credentials were unavailable.
 
 ## Questions
 
-Use the current installer for Windows client acceptance when ready.
+Use the release guide to configure a trusted certificate, publish the first signed stable update, and complete the Windows workstation checklist.

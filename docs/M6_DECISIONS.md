@@ -50,3 +50,8 @@ Desktop shutdown now retains the committed conversation reference before releasi
 ### SKEVRO startup and workstation
 
 Desktop startup checks reuse Quasar's local store and Model Manager configuration. A bounded, read-only loopback check reports discovery, availability and residency independently of explicit inference testing. Workspace opening depends on the Core and storage, while provider failures keep offline workspaces usable. The workspace waits for the normal splash sequence and the required Core checks. The checks run concurrently, and the saved reduced-motion setting bypasses the animation wait. The owner-approved ASCII archer is packaged with the desktop. The startup and offline replay share a fixed-width glyph grid and animation timing. The Windows icon uses the same silhouette. [Desktop startup behavior and branding preview](SKEVRO_DESKTOP.md#workstation-and-startup-candidate)
+
+
+### Desktop delivery and live responses
+
+Desktop workspaces use the existing scoped operations service for explicit queue and cancel requests. The keyless managed Ollama desktop adapter can stream final-answer text through the original in-process Core routing and persistence. Partial output stays in the view and does not enter the conversation store. Authentication, paid-provider restrictions and operation approval continue to belong to the Core. Desktop releases reuse the per-user installer and profile. Update discovery occurs on explicit request and installation requires the official release digest, Windows signature and owner confirmation. [Desktop features](SKEVRO_DESKTOP.md#workstation-completion-in-005) · [Update channel](SKEVRO_UPDATES.md)
