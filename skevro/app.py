@@ -18,8 +18,9 @@ from skevro.console import Console
 from skevro.core import DesktopCore
 from skevro.docking import Dock
 from skevro.session import AlreadyOpen, WORKSPACES, load_layout, save_layout, single_instance, window_geometry
+from skevro.shell import footer, header, navigation
 from skevro.systems import Systems
-from skevro.widgets import button, nav_icon, theme
+from skevro.widgets import BLACK, button, theme
 from skevro.workspaces import core, knowledge, operations, projects
 
 
@@ -61,30 +62,13 @@ class Application:
         self.after(4500, self._watch)
 
     def _shell(self):
-        header = ttk.Frame(self.root, padding=(14, 7))
-        header.pack(fill="x")
-        ttk.Label(header, text="SKEVRO", style="Brand.TLabel").pack(side="left")
-        ttk.Label(header, text="QUASAR CORE", style="Muted.TLabel").pack(side="left", padx=18)
-        button(header, "Commands  Ctrl+K", self.palette, "right")
-        self.status = ttk.Label(header, text="Local Core ready")
-        self.status.pack(side="right", padx=13)
-        footer = ttk.Frame(self.root, padding=(13, 5))
-        footer.pack(side="bottom", fill="x")
-        ttk.Label(footer, text="Layouts", style="Muted.TLabel").pack(side="left", padx=(0, 10))
-        for label, target in (("Core", "Core"), ("Engineering", "Operations"), ("Research", "Knowledge")):
-            button(footer, label, lambda name=target: self.preset(name))
+        header(self)
+        footer(self)
         self.dock = Dock(self.root, self, self.preferences)
         self.console = Console(self.dock.console, self, self.preferences["tab"])
-        body = self.dock.body
-        nav = ttk.Frame(body, padding=(10, 18))
-        nav.pack(side="left", fill="y")
-        self.nav_icons = [nav_icon(self.root, index) for index in range(len(WORKSPACES))]
-        for icon, name in zip(self.nav_icons, WORKSPACES, strict=True):
-            ttk.Button(nav, text=name, image=icon, compound="left", width=13,
-                       command=lambda target=name: self.navigate(target)).pack(fill="x", pady=3)
-        ttk.Button(nav, text="Console", command=self.toggle_console).pack(fill="x", pady=(18, 0))
-        self.workspace = ttk.Frame(body, padding=(18, 15))
-        self.workspace.pack(side="left", fill="both", expand=True)
+        navigation(self, self.dock.body)
+        self.workspace = ttk.Frame(self.dock.body, padding=(12, 8))
+        self.workspace.pack(fill="both", expand=True)
 
     def navigate(self, name):
         if not self.ready or name not in WORKSPACES:
@@ -97,6 +81,8 @@ class Application:
             builders[name](self, frame)
         self.frames[name].pack(fill="both", expand=True)
         self.space = name
+        for target, control in self.nav.items():
+            control.configure(style="Active.Nav.TButton" if target == name else "Nav.TButton")
         self.schedule_save()
 
     def preset(self, name):
@@ -108,7 +94,7 @@ class Application:
     def palette(self):
         if not self.ready:
             return
-        window = tk.Toplevel(self.root, bg="#000000")
+        window = tk.Toplevel(self.root, bg=BLACK)
         window.title("SKEVRO commands")
         window.transient(self.root)
         window.bind("<Escape>", lambda _: window.destroy())

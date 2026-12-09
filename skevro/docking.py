@@ -9,7 +9,7 @@ class Dock:
         self.location = preferences["dock"]
         self.visible = preferences["console"]
         self.maximized = False
-        self.panes = {name: ttk.Panedwindow(root, orient=orientation)
+        self.panes = {name: ttk.Panedwindow(root, orient=orientation, style="Work.TPanedwindow")
                       for name, orientation in (("bottom", "vertical"), ("right", "horizontal"))}
         self.body = ttk.Frame(root)
         self.console = ttk.Frame(root, padding=(10, 3))

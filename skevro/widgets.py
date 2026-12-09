@@ -1,9 +1,11 @@
-"""Monochrome native widgets shared by desktop workspaces."""
+"""SKEVRO workstation tokens and shared native widgets."""
 import json
 import tkinter as tk
 from tkinter import font, ttk
 
-BLACK, PANEL, WHITE, MUTED, LINE = "#000000", "#111111", "#f5f5f5", "#ababab", "#303030"
+BLACK, PANEL, RAISED = "#0D0F13", "#12151C", "#171B25"
+WHITE, MUTED, LINE = "#E5E8EF", "#9AA3B4", "#2B3140"
+ACCENT, FOCUS, SELECT = "#A0A9E8", "#C5CCFF", "#28304A"
 MONO = "SkevroMono"
 BODY = "SkevroBody"
 
@@ -13,38 +15,45 @@ def theme(root, compact: bool = False) -> None:
     windowing = root.tk.call("tk", "windowingsystem")
     mono, body = ("Consolas", "Segoe UI") if windowing == "win32" else ("Courier", "Helvetica")
     for name, family, size, weight in ((BODY, body, 10, "normal"), (MONO, mono, 10, "normal"),
-                                       ("SkevroTitle", body, 24, "bold"), ("SkevroBrand", mono, 15, "bold")):
+                                       ("SkevroTitle", body, 19, "bold"), ("SkevroBrand", mono, 13, "bold")):
         root.tk.call("font", "configure" if name in font.names(root) else "create", name,
                      "-family", family, "-size", size, "-weight", weight)
     root.option_add("*Font", BODY)
     style = ttk.Style(root)
     style.theme_use("clam")
     style.configure(".", font=BODY, background=BLACK, foreground=WHITE, bordercolor=LINE,
-                    lightcolor=LINE, darkcolor=LINE, fieldbackground=PANEL, selectbackground="#353535")
-    style.configure("TButton", background=PANEL, padding=(10, 4 if compact else 8))
-    style.map("TButton", background=[("active", "#353535"), ("focus", "#303030")], foreground=[("disabled", "#666666")])
+                    lightcolor=LINE, darkcolor=LINE, fieldbackground=PANEL, selectbackground=SELECT)
+    style.configure("TButton", background=PANEL, padding=(9, 3 if compact else 5))
+    style.map("TButton", background=[("active", RAISED), ("focus", SELECT)], foreground=[("disabled", "#778295"), ("focus", FOCUS)])
     style.configure("Muted.TLabel", foreground=MUTED)
+    style.configure("Status.TLabel", background=RAISED, foreground=ACCENT, padding=(9, 4))
+    style.configure("Rail.TFrame", background=PANEL)
+    style.configure("Rail.TLabel", background=PANEL, foreground=MUTED)
+    style.configure("Nav.TButton", background=BLACK, padding=(11, 6))
+    style.configure("Active.Nav.TButton", background=SELECT, foreground=FOCUS, padding=(11, 6))
+    style.map("Active.Nav.TButton", background=[("active", SELECT), ("focus", SELECT)])
+    style.configure("Work.TPanedwindow", background=LINE, sashwidth=5)
     style.configure("Title.TLabel", font="SkevroTitle")
     style.configure("Brand.TLabel", font="SkevroBrand")
-    style.configure("Treeview", rowheight=22 if compact else 29)
-    style.map("Treeview", background=[("selected", "#383838")], foreground=[("selected", WHITE)])
-    style.configure("Vertical.TScrollbar", background="#292929", troughcolor=BLACK, arrowcolor=WHITE)
-    style.configure("TNotebook.Tab", padding=(13, 5))
-    style.map("TNotebook.Tab", background=[("selected", "#262626")])
+    style.configure("Treeview", rowheight=font.nametofont(BODY, root).metrics("linespace") + (6 if compact else 10))
+    style.map("Treeview", background=[("selected", SELECT)], foreground=[("selected", WHITE)])
+    style.configure("Vertical.TScrollbar", background=RAISED, troughcolor=BLACK, arrowcolor=WHITE)
+    style.configure("TNotebook.Tab", padding=(10, 5))
+    style.map("TNotebook.Tab", background=[("selected", SELECT)])
     style.map("TCombobox", fieldbackground=[("readonly", PANEL)], foreground=[("readonly", WHITE)])
 
 
 def text_box(parent, *, height=8) -> tk.Text:
     frame = ttk.Frame(parent)
     frame.pack(fill="both", expand=True)
-    widget = tk.Text(frame, bg=BLACK, fg=WHITE, insertbackground=WHITE, selectbackground="#393939",
+    widget = tk.Text(frame, bg=BLACK, fg=WHITE, insertbackground=WHITE, selectbackground=SELECT,
                      relief="flat", highlightthickness=1, highlightbackground=LINE, font=MONO,
                      height=height, wrap="word", padx=12, pady=10, undo=False)
     scroll = ttk.Scrollbar(frame, command=widget.yview)
     widget.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right", fill="y")
     widget.pack(side="left", fill="both", expand=True)
-    widget.configure(state="disabled", takefocus=True, highlightcolor=MUTED)
+    widget.configure(state="disabled", takefocus=True, highlightcolor=FOCUS)
     widget.bind("<Control-a>", lambda _: select_all(widget))
     widget.bind("<Control-A>", lambda _: select_all(widget))
     return widget
