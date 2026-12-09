@@ -28,6 +28,7 @@ class ProviderConfig:
     rpm: int | None = None
     tpm: int | None = None
     timeout: float = 60
+    ollama_direct_answer: bool = field(default=False, kw_only=True)
 
 
 @dataclass(frozen=True)

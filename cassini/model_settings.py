@@ -120,6 +120,8 @@ def effective_config(config: Config | None, selected: dict | None) -> Config | N
     while name in config.providers:
         name += "-local"
     context, _, _ = profile_settings(selected)
-    provider = ProviderConfig(name, selected["endpoint"] + "/v1", None)
+    provider = ProviderConfig(name, selected["endpoint"] + "/v1", None,
+                              ollama_direct_answer=selected["runtime"] == "ollama"
+                              and selected["profile"] != "deep")
     target = RoleTarget(name, selected["model"], context)
     return replace(config, providers={**config.providers, name: provider}, roles={**config.roles, "chat": (target,)})

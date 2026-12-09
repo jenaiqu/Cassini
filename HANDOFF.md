@@ -26,3 +26,16 @@ The acceptance run verifies compatibility below the old installer cutoff using W
 ## Questions for the architect
 
 Use the new artifact for the Windows 10 22H2 workstation acceptance drill.
+
+## Live inference repair
+
+A deterministic loopback fixture reproduced the desktop `invalid_response` result when an HTTP 200 completion had blank final content, reasoning and a `length` finish reason. The reported workstation response was unavailable, so whether it had that exact shape remains unconfirmed.
+
+Managed Ollama Fast and Standard now request direct non-streaming replies with `reasoning_effort: "none"`. The Model Test and conversation path share the adapter configuration. Deep and other providers retain their existing request options. Blank final text remains a failed turn. Its token usage is retained and the usage ledger counts it as failed. The new content-free diagnostics distinguish empty and reasoning-only replies, format errors, HTTP and transport problems, and persistence failures without retrying the inference.
+
+```text
+833 passed, 6 skipped in 42.97s
+All checks passed!
+```
+
+Linux X11, deterministic local HTTP fixtures, 12 new regression cases and six Windows-only skips. Ruff, compilation, size checks and frozen-file comparisons passed. No Ollama or llama.cpp service was reachable here. No live inference, Windows client acceptance or new Windows installer was verified. [Windows inference procedure](docs/SKEVRO_DESKTOP.md#verify-an-empty-local-model-reply-on-windows)

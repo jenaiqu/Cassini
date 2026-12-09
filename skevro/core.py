@@ -9,6 +9,7 @@ from cassini import __version__
 from cassini.background import Background
 from cassini.background_research import inspect as research_status
 from cassini.config import ConfigError, load_config
+from cassini.inference_diagnostics import capture, outcome_details
 from cassini.knowledge_query import KnowledgeQuery
 from cassini.knowledge_types import screened
 from cassini.mission_records import inspect as mission_records
@@ -68,9 +69,9 @@ class DesktopCore:
             raise ValueError("Messages are limited to 8192 characters.")
         selected = active(state(self.data))
         _, tokens, temperature = profile_settings(selected) if selected else (4096, 256, None)
-        with Quasar(self.data, effective_config(self.legacy(), selected)) as runtime:
-            return asdict(runtime.submit(Interaction(text, "chat", conversation,
-                                                      max_tokens=tokens, temperature=temperature)))
+        with Quasar(self.data, effective_config(self.legacy(), selected)) as runtime, capture() as attempts:
+            result = runtime.submit(Interaction(text, "chat", conversation, max_tokens=tokens, temperature=temperature))
+        return dict(asdict(result), inference_diagnostics=outcome_details(result, attempts))
 
     def knowledge(self, query: str, project: str) -> list:
         with Quasar(self.data, self.legacy()) as runtime:

@@ -1,13 +1,16 @@
 import json
+import socket
 import math
 from collections.abc import Callable, Mapping
 from http.client import HTTPException, IncompleteRead
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, OpenerDirector, ProxyHandler, Request, build_opener
 
-from cassini.config import is_loopback_host
+from cassini.config import ProviderConfig, is_loopback_host
 from cassini.contracts import ModelRequest, ModelResponse, ProviderError, RateLimitError, Usage
+
+from cassini.inference_diagnostics import record
 
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
@@ -76,7 +79,7 @@ class OpenAICompatProvider:
         transport: Callable[[str, Mapping[str, str], bytes, float], TransportResult] = (
             urllib_transport_with_headers
         ),
-        timeout: float = 60,
+        timeout: float = 60, *, ollama_direct_answer: bool = False,
     ) -> None:
         if api_key == "":
             raise ValueError("API key is required")
@@ -85,6 +88,11 @@ class OpenAICompatProvider:
         self._api_key = api_key
         self._transport = transport
         self._timeout = timeout
+        if ollama_direct_answer and (
+            api_key is not None or not is_loopback_host(urlsplit(base_url).hostname or "")
+        ):
+            raise ValueError("Ollama direct-answer mode requires a keyless loopback endpoint.")
+        self._ollama_direct_answer = ollama_direct_answer
 
     def _error_message(self, status: int, body: bytes) -> str:
         excerpt = body.decode("utf-8", errors="replace")
@@ -112,18 +120,13 @@ class OpenAICompatProvider:
             value = getattr(request, option)
             if value is not None:
                 payload[option] = value
+        if self._ollama_direct_answer:
+            payload.update(stream=False, reasoning_effort="none")
         headers = {"Content-Type": "application/json"}
         if self._api_key is not None:
             headers["Authorization"] = f"Bearer {self._api_key}"
-        try:
-            status, body, *response_headers = self._transport(
-                self._url, headers, json.dumps(payload).encode("utf-8"), self._timeout
-            )
-        except (OSError, HTTPException) as exc:
-            message = f"provider transport failed: {type(exc).__name__}"
-            raise ProviderError(self._redact(message), retryable=True) from None
-        _check_response_size(body)
-        retry_after = _retry_after(response_headers[0]) if status != 200 and response_headers else None
+        status, body, response_headers = self._exchange(headers, payload)
+        retry_after = _retry_after(response_headers) if status != 200 else None
         if status == 429:
             raise RateLimitError(self._error_message(status, body), retry_after=retry_after)
         if status != 200:
@@ -131,17 +134,46 @@ class OpenAICompatProvider:
                 self._error_message(status, body), retryable=status == 408 or status >= 500,
                 status=status, retry_after=retry_after,
             )
-        return self._parse_response(model, body)
+        content_type = next((value for key, value in response_headers.items()
+                             if key.lower() == "content-type"), "")
+        return self._parse_response(model, body, request.max_tokens, content_type)
 
-    def _parse_response(self, model: str, body: bytes) -> ModelResponse:
+    def _exchange(self, headers, payload):
+        try:
+            status, body, *response_headers = self._transport(
+                self._url, headers, json.dumps(payload).encode("utf-8"), self._timeout
+            )
+            _check_response_size(body)
+        except (OSError, HTTPException) as exc:
+            cause = exc.reason if isinstance(exc, URLError) else exc
+            if isinstance(cause, (TimeoutError, socket.timeout)):
+                code = "timeout"
+            elif isinstance(cause, (IncompleteRead, ConnectionResetError)):
+                code = "interrupted_response"
+            else:
+                code = "connection_error"
+            record("transport", code, timeout_seconds=self._timeout)
+            raise ProviderError(f"provider transport failed: {type(exc).__name__}", retryable=True) from None
+        except ProviderError:
+            record("transport", "response_limit")
+            raise
+        if status != 200:
+            record("http", "http_error", http_status=status)
+        return status, body, response_headers[0] if response_headers else {}
+
+    def _parse_response(self, model: str, body: bytes, limit: int | None, content_type: str) -> ModelResponse:
         try:
             document = json.loads(body)
             choice = document["choices"][0]
-            text = choice["message"]["content"]
+            message = choice["message"]
+            text = message["content"]
             if not isinstance(text, str):
                 raise ValueError("content must be a string")
         except (IndexError, KeyError, RecursionError, TypeError, ValueError):
-            raise ProviderError(self._error_message(200, body), retryable=True, status=200) from None
+            code = ("unexpected_stream" if content_type.lower().startswith("text/event-stream")
+                    or body.lstrip().startswith(b"data:") else "malformed_response")
+            record("response_parse", code, http_status=200)
+            raise ProviderError("Invalid non-streaming chat response.", retryable=True, status=200) from None
         counts = document.get("usage")
         if not isinstance(counts, dict):
             counts = {}
@@ -150,4 +182,22 @@ class OpenAICompatProvider:
             _token_count(counts.get("completion_tokens")),
         )
         reason = choice.get("finish_reason")
+        known_finish = reason if reason in ("stop", "length", "tool_calls", "content_filter") else None
+        has_reasoning = any(isinstance(message.get(key), str) and bool(message[key].strip())
+                            for key in ("reasoning_content", "reasoning", "thinking"))
+        if text.strip():
+            code = "final_content"
+        elif has_reasoning:
+            code = "reasoning_limit" if known_finish == "length" else "reasoning_only"
+        else:
+            code = "empty_at_limit" if known_finish == "length" else "empty_content"
+        record("response_validation", code, http_status=200, finish_reason=known_finish,
+               max_tokens=limit, completion_tokens=usage.completion_tokens,
+               direct_answer_requested=self._ollama_direct_answer)
         return ModelResponse(text, usage, self.name, model, reason if isinstance(reason, str) else None)
+
+
+
+def configured_provider(settings: ProviderConfig, key: str | None) -> OpenAICompatProvider:
+    return OpenAICompatProvider(settings.name, settings.base_url, key, timeout=settings.timeout,
+                                ollama_direct_answer=settings.ollama_direct_answer)

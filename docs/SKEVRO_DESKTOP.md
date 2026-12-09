@@ -102,3 +102,23 @@ Batching console redraws and coalescing layout saves addressed the measured UI c
 2. On a clean disposable Standard User profile, install and open from both shortcuts. Try a duplicate launch, finish onboarding without a runtime, then recover when an approved runtime becomes available. Repeat with the default icon and with a valid replacement.
 3. Create a disposable conversation, change model selection and layout, and back up `~/.quasar` with writers closed. Upgrade over the previous installer and verify the profile remains usable. Check the close-and-reopen path during a pending conversation. Confirm shortcuts are correctly retained or removed.
 4. Uninstall the desktop while it is closed, verify its desktop and Start menu entries are removed and the disposable Quasar profile is preserved. Reinstall and reopen the same profile. Repeat with an interrupted upgrade on a VM snapshot. Packaging remains unverified until this procedure runs on Windows.
+
+### Verify an empty local-model reply on Windows
+
+Use a development checkout containing the inference fix, or an installer built from that checkout. Previously published SKEVRO 0.0.1 installers do not contain this fix. The GitHub acceptance workflow pins the earlier application candidate.
+
+1. With the same Ollama installation and model available, record `ollama --version` and the selected model tag from **Systems → Model setup → Refresh status**. Use a disposable profile for the test.
+2. In PowerShell at the updated checkout, run these commands. Replace the sample tag with the actual installed tag. The metadata-only output omits the model's reply and any prompt text.
+
+   ```powershell
+   $ProfileDir = Join-Path $env:TEMP ("skevro-inference-" + [guid]::NewGuid())
+   python -m cassini --data-dir $ProfileDir models connect --model 'qwen3:8b'
+   python -m cassini --data-dir $ProfileDir models profile standard
+   $result = python -m cassini --data-dir $ProfileDir models test 'What is 6 times 7?' | ConvertFrom-Json
+   $result | Select-Object state, latency_ms, ledger_errors, diagnostics | ConvertTo-Json -Depth 6
+   ```
+
+3. Open the updated SKEVRO, check the model and profile used by the desktop, then send `What is 6 times 7?` in a new conversation under the desktop's test account. Expect a visible final answer and one completed turn. Close and reopen to confirm it persists. The standalone Model Test uses less context than a desktop conversation.
+4. If chat fails, open the bottom **Diagnostics** tab and capture the JSON line for that send. Report the stage, code, HTTP status, finish reason and token counts along with the Ollama version and model tag. Do not attach prompts, replies, or provider logs.
+
+For managed Ollama, Fast and Standard explicitly request non-streaming output with `reasoning_effort: "none"`. Deep leaves the server's reasoning preference in place. Older runtimes may ignore the option, and models with required thinking may behave differently. A reasoning-only response with the `length` finish reason is reported as `reasoning_limit`. An empty final response remains a failure. The request is not automatically repeated.

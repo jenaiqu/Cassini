@@ -16,7 +16,7 @@ from cassini.conversations import ConversationStore
 from cassini.gateway import AllTargetsFailed, Gateway
 from cassini.knowledge_types import KnowledgeError
 from cassini.ledger import UsageLedger
-from cassini.openai_provider import OpenAICompatProvider
+from cassini.openai_provider import configured_provider as _provider
 from cassini.ratelimit import RateLimiter
 from cassini.runtime_context import capacity, memory_budget, prepare, recent_reserve
 from cassini.runtime_contracts import (
@@ -31,10 +31,6 @@ if TYPE_CHECKING:
     from cassini.operations import Operations
 
 ProviderFactory = Callable[[ProviderConfig, str | None], Provider]
-
-
-def _provider(settings: ProviderConfig, key: str | None) -> Provider:
-    return OpenAICompatProvider(settings.name, settings.base_url, key, timeout=settings.timeout)
 
 
 def _private_directory(path: Path) -> None:

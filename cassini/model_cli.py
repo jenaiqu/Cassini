@@ -13,7 +13,8 @@ from cassini.gateway import Gateway, GatewayError
 from cassini.ledger import UsageLedger
 from cassini.local_models import PROFILES, RUNTIMES, ModelError, endpoint, model_id, models, residency
 from cassini.model_settings import active, effective_config, profile_settings, state
-from cassini.openai_provider import OpenAICompatProvider
+from cassini.inference_diagnostics import capture, reply_hint
+from cassini.openai_provider import configured_provider
 from cassini.ratelimit import RateLimiter
 from cassini.spend import SpendGuard
 
@@ -178,11 +179,11 @@ def _test(directory, prompt, legacy):
     refuse_secrets(prompt)
     config = effective_config(None, selected)
     provider, = config.providers.values()
-    adapter = OpenAICompatProvider(provider.name, provider.base_url, None, timeout=provider.timeout)
+    adapter = configured_provider(provider, None)
     _, tokens, temperature = profile_settings(selected)
     request = ModelRequest("chat", (ChatMessage("user", prompt),), tokens, temperature)
     reply = None
-    with UsageLedger(directory / "usage.db") as ledger:
+    with UsageLedger(directory / "usage.db") as ledger, capture() as attempts:
         gateway = Gateway(config, {provider.name: adapter}, RateLimiter.from_config(config),
                           ledger, SpendGuard({provider.name: False}))
         begun = perf_counter()
@@ -192,14 +193,16 @@ def _test(directory, prompt, legacy):
         except (GatewayError, ProviderError):
             pass
         result = dict(state="verified" if reply is not None else "failed", model=selected["model"],
-                      latency_ms=round((perf_counter() - begun)*1000, 2), ledger_errors=gateway.ledger_errors)
+                      latency_ms=round((perf_counter() - begun)*1000, 2), ledger_errors=gateway.ledger_errors,
+                      diagnostics={"attempts": list(attempts)})
     def save(document):
         if document.get("active") == selected:
             document["last_test"] = result
 
     state(directory, save)
     if reply is None:
-        return dict(result, error="The selected model did not return a usable reply. Check models status.")
+        return dict(result, error=reply_hint(result["diagnostics"])
+                    or "The selected model did not return a usable reply. Check models status.")
     for key in sorted(keys, key=len, reverse=True):
         reply = reply.replace(key, "[redacted]")
     return dict(result, response=reply)

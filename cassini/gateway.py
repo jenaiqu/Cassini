@@ -113,6 +113,11 @@ class Gateway:
         limit = getattr(target, "context_limit", None)
         return "request_too_large" if limit is not None and tokens > limit else None
 
+    def _record_response(self, target, role, task_id, response, paid):
+        cost = self._charge(target, response.usage) if paid else 0.0
+        usable = isinstance(response, ModelResponse) and isinstance(response.text, str) and bool(response.text.strip())
+        self._record(target, role, task_id, response.usage, ok=usable, cost=cost)
+
     def complete(self, request: ModelRequest, task_id: str | None = None) -> ModelResponse:
         role = request.role_name
         if role not in self._config.roles:
@@ -146,8 +151,7 @@ class Gateway:
                         self._notify(task_id, Attempt(provider, model, "provider_error"))
                         raise
                 else:
-                    cost = self._charge(target, response.usage) if paid else 0.0
-                    self._record(target, role, task_id, response.usage, ok=True, cost=cost)
+                    self._record_response(target, role, task_id, response, paid)
                     return response
             attempt = Attempt(provider, model, reason)
             attempts.append(attempt)

@@ -1,6 +1,9 @@
 """Operator workspaces over real Quasar conversation and inspection calls."""
+import json
 import tkinter as tk
 from tkinter import simpledialog, ttk
+
+from cassini.inference_diagnostics import reply_hint
 
 from skevro.widgets import BLACK, LINE, MONO, MUTED, WHITE, append_text, button, field, heading, rows, show, table, text_box
 
@@ -99,14 +102,7 @@ def _composer(app, parent, transcript, history, refresh):
 
         def response(result):
             history.set(app.conversation)
-            answer = (result.get("response") or {}).get("text")
-            error = result.get("error")
-            actions = {"no_free_target": "Connect a model in Systems to use Core.",
-                       "targets_exhausted": "Model unavailable. Check your model in Systems.",
-                       "provider_failed": "The model server rejected the request."}
-            detail = answer or actions.get(error, f"Inference ended with {error or 'no response'}.")
-            if result["persistence_error"] or result["ledger_errors"]:
-                detail += "\nOne or more records could not be saved."
+            detail = _reply_detail(app, result)
             append_text(transcript, f"\n\nYOU\n{message}\n\nQUASAR\n{detail}", limit=60000)
             refresh()
 
@@ -122,6 +118,21 @@ def _composer(app, parent, transcript, history, refresh):
 
     button(composer, "Send", send)
     prompt.bind("<Return>", lambda _: send())
+
+
+def _reply_detail(app, result):
+    answer = (result.get("response") or {}).get("text")
+    error = result.get("error")
+    actions = {"no_free_target": "Connect a model in Systems to use Core.",
+               "targets_exhausted": "Model unavailable. Check your model in Systems.",
+               "provider_failed": "The model server rejected the request."}
+    diagnostic = result.get("inference_diagnostics", {})
+    if error or result["persistence_error"] or result["ledger_errors"]:
+        app.console.append("Diagnostics", json.dumps(diagnostic))
+    detail = answer or reply_hint(diagnostic) or actions.get(error, f"Inference ended with {error or 'no response'}.")
+    if result["persistence_error"] or result["ledger_errors"]:
+        detail += "\nOne or more records could not be saved."
+    return detail
 
 
 def operations(app, parent):
