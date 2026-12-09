@@ -42,34 +42,44 @@ class Console:
         self.render()
 
     def _controls(self, parent):
-        controls = ttk.Frame(parent)
-        controls.pack(fill="x")
-        self.pause_button = button(controls, "Pause", self.pause)
-        button(controls, "Latest", self.render)
-        menu_button = ttk.Menubutton(controls, text="Options")
-        menu_button.pack(side="right", padx=(3, 0))
-        menu = tk.Menu(menu_button, tearoff=False)
+        bar = ttk.Frame(parent, padding=(0, 0, 0, 4))
+        bar.pack(fill="x")
+        actions, filters = ttk.Frame(bar), ttk.Frame(bar)
+        actions.pack(side="right")
+        filters.pack(side="left", fill="x", expand=True)
+        self.pause_button = button(actions, "Pause", self.pause, style="Quiet.TButton")
+        button(actions, "Latest", self.render, style="Quiet.TButton")
+        options = ttk.Menubutton(actions, text="Options")
+        options.pack(side="left")
+        menu = tk.Menu(options, tearoff=False)
         for label, action in (("Details", self.details), ("Copy", self.copy), ("Export visible log", self.export),
                               ("Move console", self.app.move_console), ("Hide console", self.app.toggle_console)):
             menu.add_command(label=label, command=action)
-        menu_button.configure(menu=menu)
-        filters = ttk.Frame(parent)
-        filters.pack(fill="x", pady=(4, 0))
+        options.configure(menu=menu)
+        self._filters(filters)
+        bar.bind("<Configure>", lambda event: self._flow_controls(event.width, actions, filters))
+
+    def _flow_controls(self, width, actions, filters):
+        side = "top" if width < 490 else "right"
+        if actions.pack_info()["side"] != side:
+            actions.pack_forget()
+            filters.pack_forget()
+            actions.pack(side=side, anchor="e")
+            filters.pack(side="left", fill="x", expand=True)
+
+    def _filters(self, parent):
         self.search = tk.StringVar()
         self.search.trace_add("write", lambda *_: self.render())
-        self.category = ttk.Combobox(filters, values=("All sources", "Desktop", "Operations", "Diagnostics",
-                                                      "Reference", "Command"), state="readonly", width=12)
-        self.category.current(0)
-        self.category.pack(side="left", padx=(0, 4))
-        self.severity = ttk.Combobox(filters, values=("All levels", "Info", "Warning", "Error"),
-                                     state="readonly", width=10)
-        self.severity.current(0)
-        self.severity.pack(side="left", padx=(0, 4))
-        for control in (self.category, self.severity):
+        specs = (("category", ("All sources", "Desktop", "Operations", "Diagnostics", "Reference", "Command"), 11),
+                 ("severity", ("All levels", "Info", "Warning", "Error"), 9))
+        for name, values, width in specs:
+            control = ttk.Combobox(parent, values=values, state="readonly", width=width)
+            control.current(0)
+            control.pack(side="left", padx=(0, 4))
             control.bind("<<ComboboxSelected>>", lambda _: self.render())
-        ttk.Label(filters, text="Search").pack(side="left", padx=(0, 5))
-        ttk.Entry(filters, textvariable=self.search, width=11).pack(side="left", fill="x", expand=True)
-
+            setattr(self, name, control)
+        ttk.Label(parent, text="Search", style="Muted.TLabel").pack(side="left", padx=(0, 4))
+        ttk.Entry(parent, textvariable=self.search, width=8).pack(side="left", fill="x", expand=True)
 
     def _tab(self, name):
         panel = ttk.Frame(self.tabs, padding=(0, 4))

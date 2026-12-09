@@ -148,8 +148,6 @@ class Application:
                 self.status.configure(text="Wait for the current request to finish")
             return False
         if self.ready and not quiet:
-            if not self.console_visible:
-                self.toggle_console()
             self.status.configure(text=f"{label}…", style="Status.TLabel")
             self.console.append("Events", f"{strftime('%H:%M:%S')}  Desktop · {label} requested")
         self.pending = self.executor.submit(operation)

@@ -84,6 +84,7 @@ def checked_layout(value: dict) -> dict:
     split, geometry = value.get("split"), value.get("geometry")
     conversation = value.get("conversation")
     right_split = value.get("right_split")
+    inspector_width = value.get("inspector_width")
     position = value.get("position")
     if (not isinstance(position, (list, tuple)) or len(position) != 2
             or any(type(axis) is not int or not 0 <= axis <= 16000 for axis in position)):
@@ -94,6 +95,7 @@ def checked_layout(value: dict) -> dict:
     if width < 640 or height < 400:
         geometry = "1120x760"
     return dict(inspector=value.get("inspector") is not False,
+                inspector_width=inspector_width if type(inspector_width) is int and 135 <= inspector_width <= 340 else 190,
                 dock="right" if value.get("dock") == "right" else "bottom",
                 right_split=right_split if type(right_split) is int and 220 <= right_split <= 4000 else 625,
                 space=space if space in WORKSPACES else "Core",

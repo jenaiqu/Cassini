@@ -42,3 +42,18 @@ def browse(app, items: list[dict], select) -> None:
     query.trace_add("write", show)
     show()
     entry.focus_set()
+
+
+def recent(host, items, current, open_history):
+    for child in host.winfo_children():
+        child.destroy()
+    if not items:
+        return
+    ttk.Separator(host).pack(fill="x", pady=(0, 8))
+    ttk.Label(host, text="RECENT CHATS", style="Chrome.TLabel").pack(anchor="w", padx=(8, 0), pady=(0, 4))
+    for item in items[:5]:
+        key = item["id"]
+        scope = item.get("project")
+        label = f"{scope[:11]} / {key[:4]}" if scope else f"Chat {key[:7]}"
+        style = "Active.Nav.TButton" if key == current else "Nav.TButton"
+        ttk.Button(host, text=label, command=lambda value=key: open_history(value), style=style).pack(fill="x", pady=1)

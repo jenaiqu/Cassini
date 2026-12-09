@@ -2,7 +2,8 @@
 from datetime import datetime, timezone
 from tkinter import messagebox, ttk
 
-from skevro.widgets import AMBER, AQUA, GREEN, MUTED, ROSE, button, field, heading, rows, show, table, text_box
+from skevro.record_inspector import RecordInspector, sequence
+from skevro.widgets import AMBER, AQUA, GREEN, MUTED, ROSE, button, field, heading, rows, table
 
 STATES = ("proposed", "awaiting_approval", "queued", "running")
 
@@ -27,17 +28,10 @@ class Jobs:
         split.add(inspector, weight=2)
         self.tree = table(queue, [("cap", "Capability", 120), ("state", "State", 102),
                                  ("created", "Created (UTC)", 140)])
-        self.inspectors = {}
-        tabs = ttk.Notebook(inspector)
-        tabs.pack(fill="both", expand=True)
-        for label in ("Overview", "Attempts", "Audit"):
-            view = ttk.Frame(tabs)
-            tabs.add(view, text=label)
-            self.inspectors[label] = text_box(view, height=6, framed=False)
-        self.detail = self.inspectors["Overview"]
         for state, color in (("running", AQUA), ("completed", GREEN), ("failed", ROSE),
                              ("cancelled", MUTED), ("awaiting_approval", AMBER), ("recovery_required", AMBER)):
             self.tree.tag_configure(state, foreground=color)
+        self.inspector = RecordInspector(inspector, ("Overview", "Attempts", "Audit"))
         self.tree.bind("<<TreeviewSelect>>", self.inspect)
         button(bar, "Refresh", self.load)
         self.queue = button(bar, "Queue", lambda: self.action("queue"))
@@ -61,9 +55,8 @@ class Jobs:
             for job in result["jobs"]:
                 self.tree.item(job["id"], tags=(job["state"],))
             self.controls(None)
-            for widget in self.inspectors.values():
-                show(widget, "")
-            show(self.detail, "Select a job for progress, authorization and audit. Owner approvals use Quasar CLI.")
+            self.inspector.display(Overview="Select a job for timing, attempts and authorization.")
+
             self.app.watch_events(result["scope"], result["owner"], result["events"])
             if key and self.tree.exists(key):
                 self.tree.selection_set(key)
@@ -80,10 +73,9 @@ class Jobs:
         def display(result):
             if self.tree.selection() == (key,) and self.scope == scope:
                 self.controls(result["job"]["state"])
-                detail = job_detail(result)
-                for panel, record in (("Overview", {part: detail[part] for part in ("Timeline", "job", "authorization")}),
-                                      ("Attempts", result["attempts"]), ("Audit", result["audit"])):
-                    show(self.inspectors[panel], record)
+                self.inspector.display(Overview=overview(result),
+                                       Attempts=sequence(result["attempts"], attempt_line, "No attempts recorded."),
+                                       Audit=sequence(result["audit"], audit_line, "No audit events recorded."))
 
         self.app.run("Inspect job", lambda: self.app.core.inspect_job(scope, key), display)
 
@@ -109,3 +101,25 @@ def job_detail(result: dict) -> dict:
                 "progress": last.get("disposition", job["state"]),
                 "latest_audit_event": events[0]["kind"] if events else None}
     return {"Timeline": timeline, **result}
+
+
+def overview(result):
+    detail = job_detail(result)
+    job, timing, authorization = detail["job"], detail["Timeline"], detail["authorization"]
+    title = f"{job['cap']}  ·  {job['state'].replace('_', ' ').title()}"
+    lines = [title, f"Job {job['id']}", "", f"Created   {timing['created_utc']}",
+             f"Started   {timing['latest_attempt_started_utc']}",
+             f"Finished   {timing['latest_attempt_or_job_finished_utc']}",
+             f"Disposition   {timing['progress']}", "",
+             f"Authorization   {authorization['requirement']}", "Owner approvals are managed in the Quasar CLI."]
+    if job["result"] is not None:
+        lines.extend(("", f"Result   {job['result']}"))
+    return "\n".join(lines)
+
+
+def attempt_line(row):
+    return f"{row['disposition'].replace('_', ' ').title()}\n{utc(row['started'])} → {utc(row['finished'])}"
+
+
+def audit_line(row):
+    return f"{row['kind'].replace('_', ' ').title()}\n{utc(row['at'])} UTC"

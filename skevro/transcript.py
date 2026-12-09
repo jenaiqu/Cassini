@@ -1,6 +1,7 @@
 """Conversation display with whole-message retention and exact clipboard copy."""
 import re
 import tkinter as tk
+from datetime import datetime, timezone
 from collections import deque
 
 from skevro.code_view import code_window, highlight, language
@@ -10,7 +11,7 @@ from skevro.widgets import ACCENT, AQUA, COPPER, MONO, MUTED, RAISED, text_box
 
 PAGE_CHARS = 600_000
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\r\n]*)\r?\n", re.MULTILINE)
-INLINE = re.compile(r"(^[ \t]*\|[^\n]*\||\[[^\]\n]+\]\(https?://[^\s)]+\)|`[^`\n]+`|^#{1,6} [^\n]+|^ *(?:[-+*]|\d+[.)]) +|\$\$[^$]+\$\$|\$[^$\n]+\$)", re.MULTILINE)
+INLINE = re.compile(r"(^[ \t]*\|[^\n]*\||\[[^\[\]\n]+\]\(https?://[^\s)]+\)|`[^`\n]+`|^#{1,6} [^\n]+|^ *(?:[-+*]|\d+[.)]) +|\$\$[^$]+\$\$|\$[^$\n]+\$)", re.MULTILINE)
 
 
 def formatted_blocks(text: str):
@@ -86,18 +87,18 @@ class Transcript:
         self.view.insert("end", text, "notice")
         self.view.configure(state="disabled")
 
-    def add(self, speaker, text, timestamp=None):
+    def add(self, speaker, text, timestamp=None, *, copy_text=None):
         view = self.view
         at_end = view.yview()[1] >= .999 and not view.tag_ranges("sel")
         view.mark_set("reading", view.index("@0,0"))
         view.configure(state="normal")
-        self._insert(speaker, text, timestamp)
+        self._insert(speaker, text, timestamp, copy_text)
         self._trim()
         view.configure(state="disabled")
         self.latest() if at_end else view.yview("reading")
         view.mark_unset("reading")
 
-    def _insert(self, speaker: str, text: str, timestamp: str | None = None) -> None:
+    def _insert(self, speaker: str, text: str, timestamp=None, copy_text=None) -> None:
         view = self.view
         if self.placeholder:
             view.delete("1.0", "end")
@@ -108,11 +109,11 @@ class Transcript:
         view.mark_gravity(tag, "left")
         marker = f"{tag}-speaker"
         keys = [tag, marker]
-        self.content[tag] = text
+        self.content[tag] = text if copy_text is None else copy_text
         view.tag_configure(marker, foreground=AQUA if speaker == "You" else COPPER)
         view.insert("end", speaker, ("speaker", tag, marker))
-        if isinstance(timestamp, str) and len(timestamp) >= 16:
-            view.insert("end", f"   {timestamp[11:16]} UTC", ("timestamp", tag))
+        if when := clock_label(timestamp):
+            view.insert("end", f"   {when}", ("timestamp", tag))
         view.insert("end", "\n", ("speaker", tag))
         for index, (kind, value, syntax) in enumerate(formatted_blocks(text)):
             if kind == "code":
@@ -154,7 +155,8 @@ class Transcript:
             self.view.insert("end", value[pos:match.start()], tag)
             marker = match[0].lstrip()[0]
             style = {"#": "heading", "`": "inline", "$": "math", "|": "table", "[": "link"}.get(marker, "bullet")
-            self.view.insert("end", match[0], (style, tag))
+            shown = match[0].partition(" ")[2] if style == "heading" else match[0]
+            self.view.insert("end", shown, (style, tag))
             pos = match.end()
         self.view.insert("end", value[pos:], tag)
 
@@ -209,3 +211,14 @@ class Transcript:
             x, y = (view.winfo_rootx()+20, view.winfo_rooty()+20) if keyboard else (event.x_root, event.y_root)
             menu.tk_popup(x, y)
         return "break"
+
+
+def clock_label(timestamp: str | None) -> str:
+    if timestamp:
+        try:
+            when = datetime.fromisoformat(timestamp)
+            if when.tzinfo:
+                return when.astimezone(timezone.utc).strftime("%H:%M UTC")
+        except (TypeError, ValueError):
+            pass
+    return ""

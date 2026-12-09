@@ -37,6 +37,7 @@ def navigation(app, parent):
                             command=lambda target=name: app.navigate(target))
         widget.pack(fill="x", pady=(0, XS))
         app.nav[name] = widget
+    app.recent_host = ttk.Frame(rail, style="Chrome.TFrame")
 
 
 def footer(app):
@@ -65,6 +66,10 @@ def open_workspace(app, name: str) -> None:
     frame.pack(fill="both", expand=True)
     app.space = name
     app.breadcrumb.configure(text=f"/  {name}")
+    if name == "Core":
+        app.recent_host.pack(fill="x", pady=(MD, 0))
+    else:
+        app.recent_host.pack_forget()
     for index, (target, control) in enumerate(app.nav.items()):
         active = target == name
         control.configure(style="Active.Nav.TButton" if active else "Nav.TButton", image=app.nav_icons[index][active])

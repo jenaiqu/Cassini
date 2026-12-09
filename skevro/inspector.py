@@ -54,13 +54,12 @@ class Inspector:
 def core_panes(app, parent):
     bar = ttk.Frame(parent)
     bar.pack(fill="x", pady=(0, 7))
-    ttk.Label(bar, text="Core", style="Title.TLabel").pack(side="left")
+    ttk.Label(bar, text="Conversation", style="Title.TLabel").pack(side="left")
     pane = ttk.Panedwindow(parent, orient="horizontal", style="Work.TPanedwindow")
     pane.pack(fill="both", expand=True)
     area = ttk.Frame(pane, padding=(0, 0, 7, 0))
     pane.add(area, weight=4)
     inspector = Inspector(pane)
-    button(bar, "Model settings", app.model_status, "right")
 
     def toggle():
         visible = str(inspector.panel) in pane.panes()
@@ -71,17 +70,25 @@ def core_panes(app, parent):
         app.preferences["inspector"] = not visible
         control.configure(text="Hide inspector" if not visible else "Show inspector")
         app.schedule_save()
+        if not visible:
+            app.after(0, fit_inspector, pane.winfo_width(), pane, inspector, app.preferences)
 
-    control = button(bar, "Show inspector", toggle, "right")
+    control = button(bar, "Show inspector", toggle, "right", style="Quiet.TButton")
     if app.preferences["inspector"]:
         toggle()
     pane.bind("<Configure>", lambda event: fit_inspector(event.width, pane, inspector, app.preferences))
+    pane.bind("<ButtonRelease-1>", lambda _: remember_size(app, pane, inspector), add="+")
     return area, inspector
 
 
 def fit_inspector(width, pane, inspector, preferences):
-    if preferences["inspector"] and str(inspector.panel) in pane.panes() and width >= 420:
-        position = pane.sashpos(0)
-        low, high = max(250, width-235), width-140
-        if position < low or position > high:
-            pane.sashpos(0, min(high, max(low, position)))
+    if str(inspector.panel) in pane.panes() and width >= 420:
+        desired = min(preferences["inspector_width"], max(135, width-350))
+        pane.sashpos(0, width-desired)
+
+
+def remember_size(app, pane, inspector):
+    if str(inspector.panel) in pane.panes():
+        width = pane.winfo_width()-pane.sashpos(0)
+        app.preferences["inspector_width"] = min(340, max(135, width))
+        app.schedule_save()

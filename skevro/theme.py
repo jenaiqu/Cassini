@@ -14,7 +14,7 @@ XS, SM, MD, LG, XL = 4, 8, 12, 16, 24
 def theme(root, compact: bool = False) -> None:
     root.configure(bg=BLACK)
     typography(root)
-    root.option_add("*Font", BODY)
+    root.option_add("*Menu.font", BODY)
     style = ttk.Style(root)
     style.theme_use("clam")
     style.configure(".", font=BODY, background=BLACK, foreground=WHITE, bordercolor=LINE,
@@ -60,7 +60,7 @@ def surfaces(style) -> None:
 
 def controls(style, compact) -> None:
     style.configure("TButton", background=RAISED, padding=(SM, XS if compact else 5), relief="flat",
-                    borderwidth=0, focuscolor=FOCUS, focusthickness=1)
+                    borderwidth=0, focuscolor=FOCUS, focusthickness=1, width=0)
     style.map("TButton", background=[("disabled", PANEL), ("pressed", SELECT), ("active", SELECT)],
               foreground=[("disabled", DISABLED), ("focus", FOCUS)])
     style.configure("Quiet.TButton", background=BLACK, foreground=MUTED)

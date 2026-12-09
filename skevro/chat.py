@@ -1,11 +1,12 @@
 """Conversation controls over the existing Core adapter."""
 import json
+import tkinter as tk
 from tkinter import simpledialog, ttk
 
 from cassini.config import ConfigError
 from cassini.inference_diagnostics import reply_hint
 from skevro.composer import Composer
-from skevro.history import browse
+from skevro.history import browse, recent
 from skevro.inspector import core_panes
 from skevro.transcript import Transcript
 from skevro.widgets import button
@@ -15,10 +16,9 @@ def core(app, parent):
     area, inspector = core_panes(app, parent)
     bar = ttk.Frame(area)
     bar.pack(fill="x", pady=(0, 7))
-    history = ttk.Combobox(bar, state="readonly", width=16)
+    history = tk.StringVar(master=parent, value=app.conversation or "")
     conversations = []
     transcript = Transcript(area)
-
     def display(items):
         transcript.reset(items)
         inspector.show_conversation(app.conversation)
@@ -28,40 +28,41 @@ def core(app, parent):
             items, model = result
             conversations[:] = reversed(items)
             inspector.model(model)
-            history.configure(values=[item["id"] for item in reversed(items)])
             history.set(app.conversation or "")
+            recent(app.recent_host, conversations, app.conversation, select)
         app.run("Load conversations", lambda: (app.core.conversations(), _chat_model(app)), loaded, quiet=True)
 
-    def choose(_event=None, *, restoring=False):
+    def choose(*, restoring=False):
         if app.pending is not None:
             history.set(app.conversation or "")
             return
         app.conversation = history.get() or None
         composer.switch(app.conversation)
         if app.conversation:
-            key = app.conversation
-            _open_history(app, key, transcript, display, refresh, restoring)
+            _open_history(app, app.conversation, transcript, display, refresh, restoring)
         else:
             transcript.empty("Start a conversation below.")
             inspector.show_conversation(None)
 
-    _history_controls(app, bar, history, conversations, choose, display, transcript)
+    def select(key):
+        history.set(key)
+        choose()
+
+    _history_controls(app, bar, conversations, select, display, transcript)
     composer = Composer(app, area, transcript, history, refresh, inspector, _reply_detail)
-    history.bind("<<ComboboxSelected>>", choose)
-    history.set(app.conversation or "")
     transcript.empty("Loading conversation…" if app.conversation else "Start a conversation below.")
     _restore_history(app, history, choose, refresh)
 
 
-def _history_controls(app, bar, history, conversations, choose, display, transcript):
+def _history_controls(app, bar, conversations, select, display, transcript):
     def load_earlier():
         if key := app.conversation:
             app.run("Load a wider history window", lambda: app.core.turns(key, limit=100),
                     lambda items: (display(items), transcript.view.yview_moveto(0)), quiet=True)
 
-    button(bar, "New", lambda: (history.set(""), choose()))
-    button(bar, "History", lambda: browse(app, conversations, lambda key: (history.set(key), choose())))
-    button(bar, "More turns", load_earlier)
+    button(bar, "New chat", lambda: select(""), style="Primary.TButton")
+    button(bar, "History", lambda: browse(app, conversations, select), style="Quiet.TButton")
+    button(bar, "More turns", load_earlier, style="Quiet.TButton")
     _conversation_controls(app, bar, transcript)
 
 
@@ -102,9 +103,9 @@ def _conversation_controls(app, bar, transcript):
                 view.focus_set()
             else:
                 app.status.configure(text="No matching text in this conversation.")
-    button(bar, "Find", find)
+    button(bar, "Find", find, style="Quiet.TButton")
     app.root.bind("<Control-f>", lambda _: find())
-    button(bar, "Latest", transcript.latest)
+    button(bar, "Latest", transcript.latest, "right", style="Quiet.TButton")
 
 
 def _reply_detail(app, result):
