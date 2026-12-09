@@ -4,6 +4,7 @@ from tkinter import simpledialog, ttk
 
 from cassini.config import ConfigError
 from cassini.inference_diagnostics import reply_hint
+from skevro.composer import Composer
 from skevro.inspector import core_panes
 from skevro.transcript import Transcript
 from skevro.widgets import button
@@ -35,6 +36,7 @@ def core(app, parent):
             history.set(app.conversation or "")
             return
         app.conversation = history.get() or None
+        composer.switch(app.conversation)
         if app.conversation:
             key = app.conversation
             _open_history(app, key, transcript, display, refresh, restoring)
@@ -43,7 +45,7 @@ def core(app, parent):
             inspector.show_conversation(None)
 
     button(bar, "New conversation", lambda: (history.set(""), choose()))
-    _composer(app, area, transcript, history, refresh, inspector)
+    composer = Composer(app, area, transcript, history, refresh, inspector, _reply_detail)
     history.bind("<<ComboboxSelected>>", choose)
     history.set(app.conversation or "")
     transcript.empty("Loading conversation…" if app.conversation else "Start a conversation below.")
@@ -92,54 +94,13 @@ def _conversation_controls(app, bar, transcript):
     button(bar, "Latest", transcript.latest)
 
 
-def _composer(app, parent, transcript, history, refresh, inspector):
-    composer = ttk.Frame(parent)
-    composer.pack(fill="x", pady=(9, 0))
-    ttk.Label(composer, text="Message", style="Muted.TLabel").pack(side="left", padx=(0, 8))
-    prompt = ttk.Entry(composer)
-    prompt.pack(side="left", fill="x", expand=True, padx=(0, 7))
-
-    def send():
-        message = prompt.get().strip()
-        if not message:
-            return
-        conversation = app.conversation
-
-        def retain(result):
-            app.conversation = result["conversation_id"]
-
-        def response(result):
-            history.set(app.conversation)
-            detail = _reply_detail(app, result)
-            transcript.add("You", message)
-            transcript.add("Quasar", detail)
-            inspector.show_conversation(app.conversation)
-            inspector.report(result)
-            refresh()
-
-        def failed(error):
-            if not prompt.get():
-                prompt.insert(0, message)
-            app.status.configure(text="Message could not be sent")
-            inspector.note("Request failed")
-            app.alert(error)
-
-        if app.run("Send message", lambda: app.core.send(message, conversation), response,
-                   retain=retain, failure=failed):
-            prompt.delete(0, "end")
-            inspector.note("Generating…")
-
-    button(composer, "Send", send)
-    prompt.bind("<Return>", lambda _: send())
-    app.root.bind("<Control-l>", lambda _: prompt.focus_set() if app.space == "Core" else None)
-
-
 def _reply_detail(app, result):
     answer = (result.get("response") or {}).get("text")
     error = result.get("error")
     actions = {"no_free_target": "Connect a model in Systems to use Core.",
                "targets_exhausted": "Model unavailable. Check your model in Systems.",
-               "provider_failed": "The model server rejected the request."}
+               "provider_failed": "The model server rejected the request.",
+               "cancelled": "Generation cancelled. Partial output was discarded."}
     diagnostic = result.get("inference_diagnostics", {})
     if error or result["persistence_error"] or result["ledger_errors"]:
         app.console.append("Diagnostics", json.dumps(diagnostic))

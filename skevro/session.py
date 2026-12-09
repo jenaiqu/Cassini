@@ -103,6 +103,7 @@ def checked_layout(value: dict) -> dict:
                 conversation=conversation if isinstance(conversation, str) and re.fullmatch(
                     r"[0-9a-f]{32}", conversation) else None,
                 compact=value.get("compact") is True, reduced=value.get("reduced") is True,
+                remember_draft=value.get("remember_draft") is True,
                 console=value.get("console") is not False, onboarded=value.get("onboarded") is True)
 
 

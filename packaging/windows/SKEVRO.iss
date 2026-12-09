@@ -21,6 +21,7 @@ OutputBaseFilename=SKEVRO-{#AppVersion}-Setup
 SetupIconFile={#BrandIcon}
 #endif
 VersionInfoVersion={#AppVersion}.0
+VersionInfoProductName=SKEVRO
 UninstallDisplayIcon={app}\SKEVRO.exe
 Compression=lzma2
 SolidCompression=yes

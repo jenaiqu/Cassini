@@ -1,50 +1,10 @@
 """Operations, Projects and Knowledge workspaces over real Quasar services."""
 import tkinter as tk
-from datetime import datetime, timezone
 from tkinter import ttk
 
 from cassini.knowledge_types import KINDS
 
 from skevro.widgets import BLACK, LINE, MONO, MUTED, WHITE, button, field, heading, rows, show, table, text_box
-
-
-def utc(value):
-    return datetime.fromtimestamp(value, timezone.utc).strftime("%Y-%m-%d %H:%M")
-
-
-def operations(app, parent):
-    heading(parent, "Operations", "Scoped jobs, permission requests and audit history")
-    bar = ttk.Frame(parent)
-    bar.pack(fill="x", pady=(0, 8))
-    project = field(bar, "Project")
-    summary = ttk.Label(parent, text="Enter a project or inspect the default scope.")
-    summary.pack(anchor="w")
-    tree = table(parent, [("cap", "Capability", 165), ("state", "State", 125),
-                          ("created", "Created (UTC)", 140), ("id", "Job ID", 200)])
-    details = text_box(parent, height=7)
-    scope = [""]
-
-    def load():
-        selected = project.get()
-
-        def display(result):
-            scope[0] = selected
-            worker = result["scheduler"]
-            worker_state = "Active" if worker["live"] else "Paused" if worker["paused"] else "Offline"
-            summary.configure(text=f"Worker {worker_state}  ·  {worker['profile']}  ·  {len(result['jobs'])} displayed jobs")
-            rows(tree, [(job["id"], (job["cap"], job["state"], utc(job["created"]), job["id"])) for job in result["jobs"]])
-            show(details, "Select a job to inspect permissions, attempts and audit.")
-            app.watch_events(result["scope"], result["owner"], result["events"])
-        app.run("Read operations", lambda: app.core.operations(selected), display)
-
-    def inspect(_event):
-        if tree.selection():
-            key = tree.selection()[0]
-            app.run("Inspect job", lambda: app.core.inspect_job(scope[0], key), lambda data: show(details, data))
-
-    tree.bind("<<TreeviewSelect>>", inspect)
-    button(bar, "Refresh", load)
-    ttk.Label(bar, text="Owner approvals remain in Quasar CLI.", style="Muted.TLabel").pack(side="left", padx=10)
 
 
 def projects(app, parent):

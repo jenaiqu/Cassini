@@ -23,7 +23,6 @@ class Console:
     def __init__(self, parent, app, initial):
         self.app = app
         self.paused = False
-        self.offset = 0
         self.snapshot = None
         self.render_pending = False
         self.buffers = {name: deque(maxlen=140) for name in ("Events", "Code", "Terminal", "Diagnostics")}
@@ -43,7 +42,7 @@ class Console:
         self.views = {name: self._tab(name) for name in self.buffers}
         self.tabs.select(list(self.views).index(initial))
         self.tabs.bind("<<NotebookTabChanged>>", self._tab_changed)
-        self.app.after(600, self.advance)
+        self.buffers["Code"].extend(REPLAY)
 
     def _tab(self, name):
         panel = ttk.Frame(self.tabs, padding=(0, 4))
@@ -80,19 +79,10 @@ class Console:
     def render(self):
         name = self.current()
         query = self.search.get().casefold()
-        prefix = "Historical source replay · no live execution\n\n" if name == "Code" else ""
+        prefix = "Reference source excerpts\n\n" if name == "Code" else ""
         visible = self.snapshot if self.paused else self.buffers
         show(self.views[name], prefix + "\n".join(line for line in visible[name] if query in line.casefold()))
         self.views[name].see("end")
-
-    def advance(self):
-        root = self.app.root
-        if (not self.paused and self.app.console_visible and self.current() == "Code"
-                and root.state() == "normal" and root.focus_displayof() is not None
-                and not self.app.preferences["reduced"]):
-            self.append("Code", REPLAY[self.offset % len(REPLAY)])
-            self.offset += 1
-        self.app.after(600, self.advance)
 
     def pause(self):
         self.paused = not self.paused

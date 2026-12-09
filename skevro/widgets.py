@@ -3,9 +3,10 @@ import json
 import tkinter as tk
 from tkinter import font, ttk
 
-BLACK, PANEL, RAISED = "#0D0F13", "#12151C", "#171B25"
+BLACK, PANEL, RAISED = "#111217", "#181B24", "#202532"
 WHITE, MUTED, LINE = "#E5E8EF", "#9AA3B4", "#2B3140"
-ACCENT, FOCUS, SELECT = "#A0A9E8", "#C5CCFF", "#28304A"
+ACCENT, FOCUS, SELECT = "#C5B7FA", "#CFF2F7", "#33304A"
+COPPER, AQUA, GREEN, AMBER, ROSE = "#F4AB86", "#92DDE8", "#95E0BB", "#F4CF89", "#FF9DAD"
 MONO = "SkevroMono"
 BODY = "SkevroBody"
 
@@ -27,6 +28,8 @@ def theme(root, compact: bool = False) -> None:
     style.map("TButton", background=[("active", RAISED), ("focus", SELECT)], foreground=[("disabled", "#778295"), ("focus", FOCUS)])
     style.configure("Muted.TLabel", foreground=MUTED)
     style.configure("Status.TLabel", background=RAISED, foreground=ACCENT, padding=(9, 4))
+    for name, color in (("Ready", GREEN), ("Warning", AMBER), ("Error", ROSE)):
+        style.configure(f"{name}.Status.TLabel", foreground=color)
     style.configure("Rail.TFrame", background=PANEL)
     style.configure("Rail.TLabel", background=PANEL, foreground=MUTED)
     style.configure("Nav.TButton", background=BLACK, padding=(11, 6))
@@ -34,7 +37,7 @@ def theme(root, compact: bool = False) -> None:
     style.map("Active.Nav.TButton", background=[("active", SELECT), ("focus", SELECT)])
     style.configure("Work.TPanedwindow", background=LINE, sashwidth=5)
     style.configure("Title.TLabel", font="SkevroTitle")
-    style.configure("Brand.TLabel", font="SkevroBrand")
+    style.configure("Brand.TLabel", font="SkevroBrand", foreground=COPPER)
     style.configure("Treeview", rowheight=font.nametofont(BODY, root).metrics("linespace") + (6 if compact else 10))
     style.map("Treeview", background=[("selected", SELECT)], foreground=[("selected", WHITE)])
     style.configure("Vertical.TScrollbar", background=RAISED, troughcolor=BLACK, arrowcolor=WHITE)
@@ -136,5 +139,5 @@ def nav_icon(root, index):
     for y, bits in enumerate(glyphs[index]):
         for x in range(8):
             if bits & (0x80 >> x):
-                picture.put(WHITE, (x, y+1))
+                picture.put((COPPER, GREEN, AQUA, ACCENT, AMBER)[index], (x, y+1))
     return picture

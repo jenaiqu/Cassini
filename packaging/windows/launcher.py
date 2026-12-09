@@ -36,6 +36,10 @@ def packaged_smoke() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--packaged-smoke"]:
         raise SystemExit(packaged_smoke())
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.user32.SetProcessDPIAware()
     from skevro.app import main
 
     main()

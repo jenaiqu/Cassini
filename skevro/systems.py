@@ -6,7 +6,7 @@ import webbrowser
 from pathlib import Path
 from tkinter import filedialog, ttk
 
-from cassini import __version__
+from skevro.update_panel import UpdatePanel
 from skevro.widgets import button, heading, show, text_box
 
 
@@ -18,7 +18,7 @@ class Systems:
         self.tabs = tabs = ttk.Notebook(parent)
         tabs.pack(fill="both", expand=True)
         for name, build in (("Model setup", self._models), ("Diagnostics", self._diagnostics),
-                            ("Preferences", self._preferences), ("Updates", self._updates)):
+                            ("Preferences", self._preferences), ("Updates", lambda page: UpdatePanel(app, page))):
             page = ttk.Frame(tabs, padding=12)
             tabs.add(page, text=name)
             build(page)
@@ -136,28 +136,23 @@ class Systems:
             "Run diagnostics", self.app.core.diagnostics, lambda result: show(output, result)))
 
     def _preferences(self, parent):
-        for key, label in (("compact", "Compact controls"), ("reduced", "Reduce motion")):
+        for key, label in (("compact", "Compact controls"), ("reduced", "Reduce motion"),
+                           ("remember_draft", "Remember unsent input on this device")):
             variable = tk.BooleanVar(value=self.app.preferences[key])
 
             def changed(name=key, flag=variable):
+                if name == "remember_draft" and not flag.get():
+                    try:
+                        (self.app.core.data / "skevro-draft.dat").unlink(missing_ok=True)
+                    except OSError:
+                        flag.set(True)
+                        self.app.alert("Could not remove the saved draft.")
+                        return
                 self.app.set_preference(name, flag.get())
 
             ttk.Checkbutton(parent, text=label, variable=variable, command=changed).pack(anchor="w", pady=4)
         ttk.Label(parent, text="Workspace, console tab and console height are restored on launch.",
                   style="Muted.TLabel", wraplength=650).pack(anchor="w", pady=12)
-
-    def _updates(self, parent):
-        ttk.Label(parent, text=f"SKEVRO · Quasar Core {__version__}", style="Brand.TLabel").pack(anchor="w")
-        ttk.Label(parent, wraplength=640, justify="left", text=(
-            "Release checking and installer verification are unavailable in this build. "
-            "This application has no configured signed release channel. "
-            "Installed model selection and data are outside the application install folder.")
-        ).pack(anchor="w", pady=10)
-        heading(parent, "Release notes", "Desktop foundation")
-        ttk.Label(parent, wraplength=640, justify="left", text=(
-            "Includes local-model onboarding, persistent conversations, read-only project and audit inspection, "
-            "a bounded Knowledge graph and dockable technical console."
-        )).pack(anchor="w")
 
 
 def availability(result: dict) -> str:

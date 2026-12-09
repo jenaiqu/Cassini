@@ -18,6 +18,7 @@ from cassini.model_settings import active, effective_config, profile_settings, s
 from cassini.project_decisions import history as decision_history
 from cassini.runtime import Quasar
 from cassini.runtime_contracts import Interaction
+from skevro.stream import delivery
 
 MODEL_ACTIONS = {
     "discover": {"runtime", "url"},
@@ -78,9 +79,15 @@ class DesktopCore:
             raise ValueError("Messages are limited to 8192 characters.")
         selected = active(state(self.data))
         _, tokens, temperature = profile_settings(selected) if selected else (4096, 256, None)
-        with Quasar(self.data, effective_config(self.legacy(), selected)) as runtime, capture() as attempts:
+        legacy, stream = self.legacy(), delivery.get()
+        options = ({"provider_factory": stream.provider}
+                   if stream and selected and selected["runtime"] == "ollama" and legacy is None else {})
+        with Quasar(self.data, effective_config(legacy, selected), **options) as runtime, capture() as attempts:
             result = runtime.submit(Interaction(text, "chat", conversation, max_tokens=tokens, temperature=temperature))
-        return dict(asdict(result), inference_diagnostics=outcome_details(result, attempts))
+        reply = dict(asdict(result), inference_diagnostics=outcome_details(result, attempts))
+        if attempts and attempts[-1]["code"] == "cancelled":
+            reply["error"] = "cancelled"
+        return reply
 
     def knowledge(self, query: str, project: str, *, kind: str | None = None) -> list:
         with Quasar(self.data, self.legacy()) as runtime:
@@ -116,6 +123,14 @@ class DesktopCore:
             return dict(job=receipt, authorization=ops.authorization(job, project=scope),
                         attempts=ops.records(project=scope, job=job, view="attempts"),
                         audit=ops.records(project=scope, job=job, view="audit"))
+
+    def job_control(self, project: str, job: str, action: str) -> dict:
+        if action not in ("queue", "cancel"):
+            raise ValueError("Unsupported desktop job action.")
+        with Quasar(self.data, self.legacy()) as runtime:
+            ops = runtime.operations
+            operation = ops.submit if action == "queue" else ops.stop
+            return operation(job, project=project or None)
 
     def projects(self, project: str) -> dict:
         with Quasar(self.data, self.legacy()) as runtime:

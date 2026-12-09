@@ -15,15 +15,14 @@ from cassini.runtime_contracts import RuntimeError as CoreError
 from skevro.activity import audit_line, model_summary
 from skevro.boot import Boot
 from skevro.brand import set_brand
-from skevro.chat import core
 from skevro.console import Console
 from skevro.core import DesktopCore
 from skevro.docking import Dock
 from skevro.session import AlreadyOpen, WORKSPACES, load_layout, save_layout, single_instance, window_geometry
-from skevro.shell import footer, header, navigation
-from skevro.systems import Systems
+from skevro.motion import Motion
+from skevro.shell import footer, header, navigation, open_workspace
+from skevro.updates import UpdateError
 from skevro.widgets import BLACK, button, theme
-from skevro.workspaces import knowledge, operations, projects
 
 
 class Application:
@@ -35,13 +34,17 @@ class Application:
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="quasar")
         self.pending = None
         self.closing = False
+        self.update = None
+        self.save_editor = None
         self.events_seen = {}
         self.event_scope = None
         self.space = self.preferences["space"]
         self.frames = {}
+        self.workspace_focus = {}
         self.ready = False
         self.timers = set()
         self.save_scheduled = False
+        self.workspace_motion = Motion(self.after, lambda: self.preferences["reduced"])
         root.title("SKEVRO")
         set_brand(self)
         root.geometry(window_geometry(self.preferences, root.winfo_screenwidth(), root.winfo_screenheight()))
@@ -74,19 +77,8 @@ class Application:
         self.workspace.pack(fill="both", expand=True)
 
     def navigate(self, name):
-        if not self.ready or name not in WORKSPACES:
-            return
-        for frame in self.frames.values():
-            frame.pack_forget()
-        if name not in self.frames:
-            frame = self.frames[name] = ttk.Frame(self.workspace)
-            builders = dict(Core=core, Operations=operations, Knowledge=knowledge, Projects=projects, Systems=Systems)
-            builders[name](self, frame)
-        self.frames[name].pack(fill="both", expand=True)
-        self.space = name
-        for target, control in self.nav.items():
-            control.configure(style="Active.Nav.TButton" if target == name else "Nav.TButton")
-        self.schedule_save()
+        if self.ready and name in WORKSPACES:
+            open_workspace(self, name)
 
     def preset(self, name):
         self.navigate(name)
@@ -167,7 +159,7 @@ class Application:
         if self.ready and not quiet:
             if not self.console_visible:
                 self.toggle_console()
-            self.status.configure(text=f"{label}…")
+            self.status.configure(text=f"{label}…", style="Status.TLabel")
             self.console.append("Events", f"{strftime('%H:%M:%S')}  Desktop · {label} requested")
         self.pending = self.executor.submit(operation)
         self.after(30, self._poll, label, complete, failure, quiet, retain)
@@ -188,7 +180,7 @@ class Application:
             return
         try:
             result = future.result()
-        except (ModelError, CoreError, KnowledgeError) as exc:
+        except (ModelError, CoreError, KnowledgeError, UpdateError) as exc:
             self._error(label, str(exc), failure)
         except ConfigError:
             self._error(label, "The provider configuration could not be loaded.", failure)
@@ -202,6 +194,7 @@ class Application:
         else:
             if self.ready and not quiet:
                 failed = isinstance(result, dict) and bool(result.get("error") or result.get("persistence_error"))
+                self.status.configure(style="Warning.Status.TLabel" if failed else "Ready.Status.TLabel")
                 effect = "reported an issue" if failed else "finished"
                 self.status.configure(text=f"{label} {effect}")
                 self.console.append("Events", f"{strftime('%H:%M:%S')}  Desktop · {label} {effect}")
@@ -213,7 +206,7 @@ class Application:
         if failure:
             failure(message)
         elif self.ready:
-            self.status.configure(text=f"{label} failed")
+            self.status.configure(text=f"{label} failed", style="Error.Status.TLabel")
             self.console.append("Diagnostics", f"{strftime('%H:%M:%S')}  Desktop · {label} failed. See the error dialog.")
             self.alert(message)
 
@@ -268,6 +261,8 @@ class Application:
     def close(self):
         if self.closing:
             return
+        if self.save_editor:
+            self.save_editor()
         self.save()
         self.closing = True
         self.executor.shutdown(wait=False, cancel_futures=True)
@@ -292,3 +287,12 @@ def main() -> None:
         root.withdraw()
         messagebox.showerror("SKEVRO", str(exc), parent=root)
         root.destroy()
+    else:
+        if application.update:
+            try:
+                application.update.install()
+            except UpdateError as exc:
+                root = tk.Tk()
+                root.withdraw()
+                messagebox.showerror("SKEVRO update", str(exc), parent=root)
+                root.destroy()

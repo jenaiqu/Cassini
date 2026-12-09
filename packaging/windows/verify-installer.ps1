@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
-    [Parameter(Mandatory)][string]$Logs
+    [Parameter(Mandatory)][string]$Logs,
+    [string]$PreviousInstaller = ""
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -50,9 +51,21 @@ $UninstallLog = Join-Path $Logs 'uninstall.log'
 $Uninstaller = Join-Path $Target 'unins000.exe'
 $Installed = Join-Path $Target 'SKEVRO.exe'
 try {
-    Invoke-Step 'Silent installation' $Installer @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
+    if ($PreviousInstaller) {
+        Require-File $PreviousInstaller
+        $PreviousLog = Join-Path $Logs 'previous-install.log'
+        Invoke-Step 'Install previous SKEVRO' $PreviousInstaller @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
+            '/NOCLOSEAPPLICATIONS', '/TASKS=desktopicon', "/DIR=`"$Target`"", "/LOG=`"$PreviousLog`"")
+        Require-File $Installed
+        $PreviousInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($Installed)
+        if ($PreviousInfo.FileVersion -ne '0.0.4') { throw "The previous installer did not install version 0.0.4." }
+    }
+    Invoke-Step 'Silent installation or in-place upgrade' $Installer @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
         '/NOCLOSEAPPLICATIONS', '/TASKS=desktopicon', "/DIR=`"$Target`"", "/LOG=`"$InstallLog`"")
     Assert-Version $Installed
+    if ($PreviousInstaller -and (Get-FileHash -LiteralPath $Sentinel).Hash -ne $ExpectedProfile) {
+        throw "The update changed the disposable Quasar profile."
+    }
     Require-File $Uninstaller
     if ((Get-FileHash -LiteralPath $Installed).Hash -ne (Get-FileHash -LiteralPath $Bundled).Hash) {
         throw "The installed executable does not match the tested bundle."

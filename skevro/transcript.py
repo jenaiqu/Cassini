@@ -3,11 +3,12 @@ import re
 import tkinter as tk
 from collections import deque
 
-from skevro.widgets import ACCENT, MUTED, RAISED, text_box
+from skevro.motion import Motion
+from skevro.widgets import ACCENT, AQUA, COPPER, MUTED, RAISED, text_box
 
 PAGE_CHARS = 600_000
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\r\n]*)\r?\n", re.MULTILINE)
-INLINE = re.compile(r"(`[^`\n]+`|^#{1,6} [^\n]+)", re.MULTILINE)
+INLINE = re.compile(r"(`[^`\n]+`|^#{1,6} [^\n]+|^ *(?:[-+*]|\d+[.)]) +|\$\$[^$]+\$\$|\$[^$\n]+\$)", re.MULTILINE)
 
 
 def blocks(text: str):
@@ -34,10 +35,14 @@ class Transcript:
         self.total = 0
         self.serial = 0
         self.placeholder = True
-        self.view.tag_configure("speaker", foreground=ACCENT, spacing1=12, spacing3=5)
+        self.animation = None
+        self.copy_menu = tk.Menu(self.view, tearoff=False)
+        self.view.tag_configure("speaker", spacing1=12, spacing3=5)
         self.view.tag_configure("code", background=RAISED, lmargin1=9, lmargin2=9)
         self.view.tag_configure("heading", foreground=ACCENT, spacing1=4)
         self.view.tag_configure("inline", background=RAISED)
+        self.view.tag_configure("math", foreground=AQUA)
+        self.view.tag_configure("bullet", foreground=COPPER)
         self.view.tag_configure("notice", foreground=MUTED)
         self.view.bind("<Button-3>", self.menu)
         self.view.bind("<Shift-F10>", self.menu)
@@ -45,8 +50,9 @@ class Transcript:
     def reset(self, rows=()):
         self.view.configure(state="normal")
         self.view.delete("1.0", "end")
-        for row in self.messages:
-            self.view.mark_unset(row[0])
+        for tag, _, keys in self.messages:
+            self.view.mark_unset(tag)
+            self.view.tag_delete(*keys)
         self.messages.clear()
         self.content.clear()
         self.total = 0
@@ -75,9 +81,11 @@ class Transcript:
         tag = f"message-{self.serial}"
         view.mark_set(tag, "end-1c")
         view.mark_gravity(tag, "left")
-        keys = [tag]
+        marker = f"{tag}-speaker"
+        keys = [tag, marker]
         self.content[tag] = text
-        view.insert("end", speaker.upper() + "\n", ("speaker", tag))
+        view.tag_configure(marker, foreground=AQUA if speaker == "You" else COPPER)
+        view.insert("end", speaker.upper() + "\n", ("speaker", tag, marker))
         for index, (kind, value) in enumerate(blocks(text)):
             if kind == "code":
                 code_tag = f"code-{self.serial}-{index}"
@@ -98,7 +106,7 @@ class Transcript:
         pos = 0
         for match in INLINE.finditer(value):
             self.view.insert("end", value[pos:match.start()], tag)
-            style = "heading" if match[0].startswith("#") else "inline"
+            style = {"#": "heading", "`": "inline", "$": "math"}.get(match[0][0], "bullet")
             self.view.insert("end", match[0], (style, tag))
             pos = match.end()
         self.view.insert("end", value[pos:], tag)
@@ -112,8 +120,19 @@ class Transcript:
             self.view.mark_unset(start)
             for key in keys:
                 self.view.tag_delete(key)
-                self.content.pop(key)
+                self.content.pop(key, None)
             self.total -= size
+
+    def emphasize(self, app):
+        if self.animation is None:
+            self.animation = Motion(app.after, lambda: app.preferences["reduced"])
+        marker = f"message-{self.serial}-speaker"
+
+        def entrance(progress):
+            if marker in self.view.tag_names():
+                self.view.tag_configure(marker, foreground="#FFE0C9" if progress < .6 else COPPER)
+
+        self.animation.play(135, entrance)
 
     def latest(self):
         self.view.see("end")
@@ -128,9 +147,10 @@ class Transcript:
         keyboard = event.type == tk.EventType.KeyPress
         at = view.index("sel.first" if view.tag_ranges("sel") else "insert") if keyboard else f"@{event.x},{event.y}"
         tags = view.tag_names(at)
-        menu = tk.Menu(view, tearoff=False)
+        menu = self.copy_menu
+        menu.delete(0, "end")
         for prefix, label in (("message-", "Copy complete message"), ("code-", "Copy code block")):
-            key = next((tag for tag in tags if tag.startswith(prefix)), None)
+            key = next((tag for tag in tags if tag.startswith(prefix) and tag in self.content), None)
             if key is not None:
                 menu.add_command(label=label, command=lambda value=key: self.copy(value))
         if view.tag_ranges("sel"):
