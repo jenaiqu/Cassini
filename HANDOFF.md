@@ -1,41 +1,51 @@
 ## Done
 
-Published the Windows 10 compatibility installer at source commit `9f1cefb` in `jenaiqu/Cassini`. SKEVRO 0.0.1 now targets Windows 10 22H2 (build 19045) and later on compatible x64 systems. The updated workflow uses Windows Server 2022 to exercise installation below the previous Windows 11 cutoff. Existing Core and desktop application files match the original candidate.
+SKEVRO 0.0.2 advances the existing Tk desktop from baseline `c763e58`.
 
-GitHub run `48172174404` produced the unsigned test installer. The downloaded ZIP contained `SKEVRO-0.0.1-Setup.exe` and `SHA256SUMS.txt`. The executable matched SHA-256 `4b8285d17b321cc9f9b6d5c113a6a2423abcc501703576ede83cd978acfea9b5`.
+- `2d6101a` built the compact workstation shell and workspace navigation.
+- `49dd1a7` added complete-message rendering, exact fenced-code copy actions, a model/session inspector and output-limit feedback. Existing operational screens retain their real Core data and permission scope.
+- `a1c06ec` added startup checks, independent loopback model discovery, provider failure diagnostics and a retry action. The version matches across package and installer metadata. The 64 × 17 archer frames and 1.64-second replay are available as an offline owner preview.
+- `c82ddde` pinned the Windows x64 acceptance build to that application candidate and added the new desktop tests to the existing workflow.
 
-[Installer artifact](https://github.com/jenaiqu/Cassini/actions/runs/48172174404/artifacts/16222772289) · [Build and acceptance logs](https://github.com/jenaiqu/Cassini/actions/runs/48172174404)
+Windows Server 2022 run `48215254326` built and verified the unsigned `SKEVRO-0.0.2-Setup.exe`. It checked the bundled Python, Tk and Core smoke, shortcuts, uninstall and profile preservation. The downloaded executable matched the artifact's SHA-256 manifest.
+
+```text
+306e4dffeb0343125670fdab35cd9a08d8e8a484815fe29429b89822e3b82352
+```
+
+[Installer artifact](https://github.com/jenaiqu/Cassini/actions/runs/48215254326/artifacts/16243021172) · [Build results and logs](https://github.com/jenaiqu/Cassini/actions/runs/48215254326) · [Desktop instructions and timings](docs/SKEVRO_DESKTOP.md#workstation-and-startup-candidate)
 
 ## Blocked
 
-Windows 10 client acceptance and live inference still require workstation testing. The installer is unsigned.
+Permanent archer integration awaits owner approval of the separate preview. Windows 10 and 11 client acceptance, native GUI startup timing, upgrade from 0.0.1, full owner/unrelated-user ACL acceptance and actual local-model inference remain pending. The Windows runner used a disposable profile and deterministic local fixtures. The installer is unsigned.
 
 ## Test result
 
+Linux Tk workstation baseline
+
 ```text
-5 passed in 0.24s
-52 passed, 5 skipped in 27.02s
+19 passed in 8.19s
 ```
 
-The first result is local packaging tests. The second is the targeted Windows Server 2022 suite. The runner passed installation, shortcut, bundled Core and uninstall checks, and verified that uninstall preserved the disposable profile. Ruff, installer size checks and workflow lint passed locally.
+Linux Tk targeted and full regression suites
+
+```text
+32 passed in 9.56s
+846 passed, 6 skipped in 45.06s
+```
+
+Windows Server 2022 targeted suite
+
+```text
+77 passed, 5 skipped in 44.72s
+```
+
+Ruff, size checks, compilation, workflow lint and the frozen-file comparison passed. The two new test files leave existing tests intact. Linux startup was 547 ms from process spawn with a fresh profile and 330 ms median across five subsequent launches. In-process readiness fell from 284 ms to 154–169 ms across two samples after removing the fixed visual wait. Console delivery and rich text rendering measurements are in the desktop guide.
 
 ## Deviations
 
-The acceptance run verifies compatibility below the old installer cutoff using Windows Server 2022. The built artifact uses the unchanged SKEVRO 0.0.1 application.
+Startup uses the existing Tk event loop and Core worker. It offers a skippable source-excerpt transition while the archer awaits approval. Live startup records and static code carry separate labels. Provider checks do not generate, load, or launch anything. SQLite integrity checks report a budget interruption as degraded and prevent workspace opening on a confirmed integrity failure. The graph, approval and update capabilities retain the established authority boundaries.
 
-## Questions for the architect
+## Questions
 
-Use the new artifact for the Windows 10 22H2 workstation acceptance drill.
-
-## Live inference repair
-
-A deterministic loopback fixture reproduced the desktop `invalid_response` result when an HTTP 200 completion had blank final content, reasoning and a `length` finish reason. The reported workstation response was unavailable, so whether it had that exact shape remains unconfirmed.
-
-Managed Ollama Fast and Standard now request direct non-streaming replies with `reasoning_effort: "none"`. The Model Test and conversation path share the adapter configuration. Deep and other providers retain their existing request options. Blank final text remains a failed turn. Its token usage is retained and the usage ledger counts it as failed. The new content-free diagnostics distinguish empty and reasoning-only replies, format errors, HTTP and transport problems, and persistence failures without retrying the inference.
-
-```text
-833 passed, 6 skipped in 42.97s
-All checks passed!
-```
-
-Linux X11, deterministic local HTTP fixtures, 12 new regression cases and six Windows-only skips. Ruff, compilation, size checks and frozen-file comparisons passed. No Ollama or llama.cpp service was reachable here. No live inference, Windows client acceptance or new Windows installer was verified. [Windows inference procedure](docs/SKEVRO_DESKTOP.md#verify-an-empty-local-model-reply-on-windows)
+Approve the archer preview or identify the pose or character details to revise. For Windows acceptance, install the 0.0.2 test artifact on a disposable profile and run the [clean-machine checklist](docs/SKEVRO_DESKTOP.md#clean-machine-acceptance).

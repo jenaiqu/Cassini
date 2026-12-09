@@ -45,3 +45,8 @@ The owner commissioned SKEVRO as a desktop interface to the existing Quasar Core
 ### SKEVRO hardening
 
 Desktop shutdown now retains the committed conversation reference before releasing its own profile lock. The desktop continues to serialize its Core calls and leaves CLI and background-worker ownership with the existing SQLite and M6 safeguards. Console live polling reads scoped, forward-only audit pages and formats only selected metadata. Atomic layout writes remain presentation-only. [Sprint behavior and evidence](SKEVRO_DESKTOP.md#hardening-sprint)
+
+
+### SKEVRO startup and workstation
+
+Desktop startup checks reuse Quasar's local store and Model Manager configuration. A bounded, read-only loopback check reports discovery, availability and residency independently of explicit inference testing. Workspace opening depends on the Core and storage, while provider failures keep offline workspaces usable. Startup animation can be skipped and never gates the Core. The offline ASCII archer preview is reviewable separately before the owner approves permanent branding. [Desktop startup behavior and branding preview](SKEVRO_DESKTOP.md#workstation-and-startup-candidate)
