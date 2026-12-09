@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [Parameter(Mandatory)][string]$Logs,
     [string]$PreviousInstaller = "",
-    [string]$PreviousVersion = "0.0.5"
+    [string]$PreviousVersion = "0.0.6"
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest

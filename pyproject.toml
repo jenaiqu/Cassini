@@ -1,6 +1,6 @@
 [project]
 name = "cassini"
-version = "0.0.6"
+version = "0.0.7"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]
