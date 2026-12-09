@@ -45,8 +45,10 @@ try {
     }
     Invoke-Checked "install pinned build dependencies" $BuildPython @("-m", "pip", "install",
         "--require-hashes", "--only-binary=:all:", "--requirement", "$PSScriptRoot\requirements.txt")
+    $BrandAssets = Join-Path $Project "skevro\assets"
     Invoke-Checked "bundle the desktop application" $BuildPython (@("-m", "PyInstaller", "--noconfirm", "--clean",
         "--windowed", "--onedir", "--name", "SKEVRO", "--paths", $Project, "--version-file", $Metadata,
+        "--add-data", "${BrandAssets}:skevro/assets",
         "--distpath", "$Build\dist", "--workpath", "$Build\work", "--specpath", $Build,
         "$PSScriptRoot\launcher.py") + $IconOptions)
     $Executable = Join-Path $Build "dist\SKEVRO\SKEVRO.exe"

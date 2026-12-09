@@ -1,6 +1,6 @@
 [project]
 name = "cassini"
-version = "0.0.2"
+version = "0.0.3"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]
@@ -18,3 +18,6 @@ skevro = "skevro.app:main"
 
 [tool.setuptools.packages.find]
 include = ["cassini", "skevro"]
+
+[tool.setuptools.package-data]
+skevro = ["assets/*.json", "assets/*.png"]

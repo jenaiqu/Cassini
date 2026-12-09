@@ -14,6 +14,7 @@ from cassini.op_store import transient_contention
 from cassini.runtime_contracts import RuntimeError as CoreError
 from skevro.activity import audit_line, model_summary
 from skevro.boot import Boot
+from skevro.brand import set_brand
 from skevro.chat import core
 from skevro.console import Console
 from skevro.core import DesktopCore
@@ -42,6 +43,7 @@ class Application:
         self.timers = set()
         self.save_scheduled = False
         root.title("SKEVRO")
+        set_brand(self)
         root.geometry(window_geometry(self.preferences, root.winfo_screenwidth(), root.winfo_screenheight()))
         root.minsize(850, 575)
         theme(root, self.preferences["compact"])

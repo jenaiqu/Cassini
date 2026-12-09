@@ -9,6 +9,7 @@ def packaged_smoke() -> int:
     import tkinter
     from contextlib import closing
 
+    from skevro.brand import ASSETS, COLS, ROWS, artwork
     from skevro.core import DesktopCore
 
     if not getattr(sys, "frozen", False):
@@ -24,6 +25,11 @@ def packaged_smoke() -> int:
             return 4
         with closing(sqlite3.connect(":memory:")) as db:
             db.execute("CREATE VIRTUAL TABLE smoke USING fts5(content)")
+    frame = artwork()["poses"]["draw"]["text"]
+    if len(frame) != ROWS or any(len(row) != COLS for row in frame):
+        return 5
+    if not (ASSETS / "archer-mark.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+        return 6
     return 0
 
 

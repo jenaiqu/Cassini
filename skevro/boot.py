@@ -4,6 +4,7 @@ from threading import Thread
 from time import strftime
 from tkinter import ttk
 
+from skevro.brand import DURATION, Archer
 from skevro.motion import Motion
 from skevro.startup import check_model, initialize
 from skevro.widgets import button, show, text_box
@@ -22,22 +23,34 @@ class Boot:
         self.source_count = 0
         self.panel = ttk.Frame(app.root, padding=28)
         self.panel.pack(fill="both", expand=True)
-        main, side = ttk.Frame(self.panel, padding=10), ttk.Frame(self.panel, padding=10)
-        main.pack(side="left", fill="both", expand=True)
-        side.pack(side="right", fill="both", expand=True)
-        ttk.Label(main, text="SKEVRO", style="Title.TLabel").pack(anchor="w", pady=(28, 6))
-        self.message = ttk.Label(main, text="Opening local Quasar storage…", wraplength=360)
-        self.message.pack(anchor="w", pady=(0, 9))
-        button(main, "Skip animation", self.skip)
+        self.layout()
         self.retry = None
-        self.log = text_box(side, height=12)
         self.motion = Motion(app.after, lambda: app.preferences["reduced"])
-        self.motion.play(180, self.frame)
+        self.motion.play(DURATION, self.frame)
         self.open()
-        self.app.after(45, self.refresh)
+        self.refresh()
+
+    def layout(self):
+        self.panel.columnconfigure(0, weight=5, uniform="boot")
+        self.panel.columnconfigure(1, weight=4, uniform="boot")
+        self.panel.rowconfigure(0, weight=1)
+        main, side = ttk.Frame(self.panel, padding=10), ttk.Frame(self.panel, padding=10)
+        main.grid(row=0, column=0, sticky="nsew")
+        side.grid(row=0, column=1, sticky="nsew")
+        ttk.Label(main, text="SKEVRO", style="Title.TLabel").pack(anchor="w")
+        controls = ttk.Frame(main)
+        controls.pack(side="bottom", fill="x")
+        self.message = ttk.Label(controls, text="Opening local Quasar storage…", wraplength=355)
+        self.message.pack(anchor="w", pady=(6, 9))
+        button(controls, "Skip animation", self.skip)
+        self.archer = Archer(main)
+        self.archer.pack(fill="both", expand=True)
+        ttk.Label(side, text="Startup diagnostics", style="Muted.TLabel").pack(anchor="w", pady=(5, 9))
+        self.log = text_box(side, height=12)
 
     def frame(self, fraction):
-        self.source_count = max(1, round(fraction * len(SOURCE)))
+        self.source_count = max(1, min(len(SOURCE), 1 + int(fraction * DURATION / 45)))
+        self.archer.frame(fraction)
 
     def open(self):
         self.message.configure(text="Opening local Quasar storage…")
@@ -95,6 +108,7 @@ class Boot:
         self.frame(1)
 
     def error(self, message):
+        self.skip()
         self._emit("Failed", f"Required startup checks: {message}")
         self._emit("Skipped", "Workspace and model checks require local storage")
         self.message.configure(text=f"Core startup failed. {message}")

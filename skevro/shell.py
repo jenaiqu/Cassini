@@ -8,7 +8,7 @@ from skevro.widgets import button, nav_icon
 def header(app):
     bar = ttk.Frame(app.root, padding=(13, 8))
     bar.pack(fill="x")
-    ttk.Label(bar, text="SKEVRO", style="Brand.TLabel").pack(side="left")
+    ttk.Label(bar, text=" SKEVRO", image=app.brand_mark, compound="left", style="Brand.TLabel").pack(side="left")
     ttk.Label(bar, text="Quasar Workstation", style="Muted.TLabel").pack(side="left", padx=(12, 0))
     button(bar, "Commands  Ctrl+K", app.palette, "right")
     app.status = ttk.Label(bar, text="Local Core ready", style="Status.TLabel")
