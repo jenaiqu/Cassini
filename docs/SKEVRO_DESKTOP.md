@@ -4,9 +4,11 @@
 
 ## Download a compiled Windows test installer
 
+The 0.0.3 archer build passed the Windows Server 2022 installation and packaged-asset checks. [Download the compiled test installer](https://github.com/jenaiqu/Cassini/actions/runs/48223492318/artifacts/16247046052) · [Build logs](https://github.com/jenaiqu/Cassini/actions/runs/48223492318)
+
 1. Open the repository’s **Actions** tab and select **SKEVRO Windows installer (test)**.
-2. Open the successful run for the intended commit. In **Artifacts**, download `SKEVRO-0.0.2-Windows-10-11-x64-TEST-<commit>`.
-3. Extract the artifact ZIP. It contains the compiled `SKEVRO-0.0.2-Setup.exe` and `SHA256SUMS.txt`.
+2. Open the successful run for the intended commit. In **Artifacts**, download `SKEVRO-0.0.3-Windows-10-11-x64-TEST-<commit>`.
+3. Extract the artifact ZIP. It contains the compiled `SKEVRO-0.0.3-Setup.exe` and `SHA256SUMS.txt`.
 4. Verify the file’s SHA-256 matches the checksum and the value in the run summary, then run the installer.
 5. Keep the desktop shortcut option selected and launch **SKEVRO** from the shortcut or Start menu.
 
@@ -14,7 +16,7 @@ The test installer targets Windows 10 22H2 (build 19045) and later on compatible
 
 ### Trigger or promote a build
 
-A repository writer must first publish the workflow on the default branch with the reviewed application candidate (`a1c06ec`) in its history. Then choose **Actions → SKEVRO Windows installer (test) → Run workflow** and select the branch containing the reviewed commit. The normal GitHub run summary links to the compiled artifact after validation. The workflow also runs for `skevro-v0.0.2` when explicitly pushed. Both triggers produce test artifacts only, with 30-day retention.
+A repository writer must first publish the workflow on the default branch with the reviewed application candidate (`bd2fa0f`) in its history. Then choose **Actions → SKEVRO Windows installer (test) → Run workflow** and select the branch containing the reviewed commit. The normal GitHub run summary links to the compiled artifact after validation. The workflow also runs for `skevro-v0.0.3` when explicitly pushed. Both triggers produce test artifacts only, with 30-day retention.
 
 To promote a verified artifact, an authorized maintainer should complete the Windows acceptance checklist, create a GitHub Release for the exact tested commit, attach the verified installer and checksum, describe its acceptance and signing status, and explicitly publish the release. If the installer is signed after the test run, verify the signature, regenerate its checksum and retest the signed file before publishing.
 
@@ -22,7 +24,7 @@ CI is configured to run applicable tests, install and uninstall silently on the 
 
 ## Using an installed build
 
-1. Run `SKEVRO-0.0.2-Setup.exe` and leave the optional desktop shortcut selected. The Start menu shortcut is always installed.
+1. Run `SKEVRO-0.0.3-Setup.exe` and leave the optional desktop shortcut selected. The Start menu shortcut is always installed.
 2. Open **SKEVRO**. It starts the Quasar Core inside the application and opens the previous workspace or first-run model setup.
 3. If you already have a running Ollama service, choose **Discover**, select an installed model, choose **Use model**, and select **Test**. For an existing llama.cpp server, choose **llama.cpp** before discovery. The desktop uses each supported runtime's default loopback port.
 4. If Ollama is missing, **Get Ollama** opens its official Windows download page. Runtime installation and model downloads are separate, explicit actions. SKEVRO can finish setup without either.
@@ -48,7 +50,7 @@ From the checkout on the build host:
 & .\packaging\windows\build.ps1
 ```
 
-The script pins PyInstaller, verifies SQLite FTS5 and runs the Inno Setup compiler. The expected artifact is `build\skevro-windows\installer\SKEVRO-0.0.2-Setup.exe`. It prints a SHA-256 hash for artifact comparison. A hash alone does not authenticate a release. A production installer requires the release certificate and trusted publisher setup. No signing key or update channel is configured in this repository.
+The script pins PyInstaller, verifies SQLite FTS5 and runs the Inno Setup compiler. The expected artifact is `build\skevro-windows\installer\SKEVRO-0.0.3-Setup.exe`. It prints a SHA-256 hash for artifact comparison. A hash alone does not authenticate a release. A production installer requires the release certificate and trusted publisher setup. No signing key or update channel is configured in this repository.
 
 ## Clean-machine acceptance
 
@@ -125,15 +127,19 @@ For managed Ollama, Fast and Standard explicitly request non-streaming output wi
 
 ## Workstation and startup candidate
 
-The 0.0.2 test build passed unattended installation and uninstall, shortcut checks, bundled Core startup and disposable profile preservation on Windows Server 2022. The full clean-machine Windows 10 and 11 client checks remain pending. [Compiled installer](https://github.com/jenaiqu/Cassini/actions/runs/48215254326/artifacts/16243021172) · [Windows build logs](https://github.com/jenaiqu/Cassini/actions/runs/48215254326)
+The preceding 0.0.2 test build passed unattended installation and uninstall, shortcut checks, bundled Core startup and disposable profile preservation on Windows Server 2022. The full clean-machine Windows 10 and 11 client checks remain pending. [Compiled installer](https://github.com/jenaiqu/Cassini/actions/runs/48215254326/artifacts/16243021172) · [Windows build logs](https://github.com/jenaiqu/Cassini/actions/runs/48215254326)
 
 SKEVRO 0.0.2 keeps the existing Tk and in-process Quasar architecture. Workspace navigation and the bottom console use the same compact controls. **Core** has a resizable session inspector for the selected model, output budget and real turn usage. Ctrl+L focuses the editor. **Find** searches the loaded transcript, and **Latest** returns to the newest message. Open a message or code block's context menu with right-click or Shift+F10 for its copy actions. The loaded page has up to 40 turns. The widget removes old messages in whole units if the page grows past 600,000 characters, and always keeps the latest two messages in full. Earlier conversations and turns stay in Quasar's database. The reply view flags a live response that hit its provider output limit.
 
 Startup performs Core initialization and SQLite reads on the existing worker. Read-only quick checks have a 60 ms progress-handler budget per database and a 250 ms SQLite lock timeout. A budget interruption is displayed as degraded. An integrity failure blocks the workspace and offers Retry. Model checks validate the selected managed route and inspect the loopback runtime's model list. Ollama residency is reported separately. Generation readiness remains unverified until an explicit **Test**. The passive probe cannot hold up workspace opening, launch a provider, load a model or run inference. Select the model status in the bottom bar to repeat the check. Actual startup checks appear in the corner, then in Diagnostics. The corner labels its static source excerpts separately. **Skip animation** and the saved **Reduce motion** preference finish the visual transition without changing the checks.
 
-### ASCII archer review
+### ASCII archer identity
 
-Export the offline owner preview with `python -m tools.skevro_archer_preview archer-preview.html`. Open it, select **Replay** and inspect the individual poses below it. The 64-column × 17-row grid stays intact as the preview shrinks. The timeline is 420 ms of character assembly, 150 ms holding the completed assembly, 240 ms raising the bow, 390 ms drawing, 140 ms releasing and 300 ms settling, for 1.64 seconds total. **Stop** and the system reduced-motion preference select the final pose. The archer branding awaits owner approval before it becomes part of installed startup. Future integration can begin playback with Core initialization and end as soon as the Core is ready.
+SKEVRO 0.0.3 uses the owner-approved ASCII archer on the startup screen and an archer mark in the workspace header and window icon. The executable, installer and Windows shortcuts use a seven-size icon based on the same silhouette. At small icon sizes, the contour keeps the shape legible. The startup canvas keeps all 88 columns and 44 rows and scales the monospaced glyphs to fit.
+
+The 1.64-second sequence assembles characters, raises the bow, draws, releases and settles into the approved pose. Core initialization runs independently. When the workspace is ready, it opens immediately, so a fast launch can show only the early frames. **Skip animation** and reduced motion show the final pose while the checks continue. The startup diagnostics alongside the animation label reference excerpts separately from real checks.
+
+Run `python -m tools.skevro_archer_preview archer-preview.html` to export the same sequence for offline playback and individual frame inspection.
 
 ### Workstation timing
 

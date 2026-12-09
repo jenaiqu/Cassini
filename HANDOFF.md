@@ -1,51 +1,42 @@
 ## Done
 
-SKEVRO 0.0.2 advances the existing Tk desktop from baseline `c763e58`.
+- `bd2fa0f` packaged the approved SKEVRO archer. The startup display uses all 88 columns and 44 rows and scales its glyphs as the window resizes. Reduced motion and Skip show the approved final pose. On fast starts the workspace takes over as soon as the Core is ready.
+- The header and native window use an archer mark. Windows Setup, the installed executable and its shortcuts use a seven-size icon derived from the approved archer.
+- `7652382` pinned the Windows 0.0.3 test build to this candidate. Windows Server 2022 built and tested the installer and verified startup assets in the installed bundle.
+- The offline preview tool now reads the same assets and timing as the desktop.
 
-- `2d6101a` built the compact workstation shell and workspace navigation.
-- `49dd1a7` added complete-message rendering, exact fenced-code copy actions, a model/session inspector and output-limit feedback. Existing operational screens retain their real Core data and permission scope.
-- `a1c06ec` added startup checks, independent loopback model discovery, provider failure diagnostics and a retry action. The version matches across package and installer metadata. The 64 × 17 archer frames and 1.64-second replay are available as an offline owner preview.
-- `c82ddde` pinned the Windows x64 acceptance build to that application candidate and added the new desktop tests to the existing workflow.
-
-Windows Server 2022 run `48215254326` built and verified the unsigned `SKEVRO-0.0.2-Setup.exe`. It checked the bundled Python, Tk and Core smoke, shortcuts, uninstall and profile preservation. The downloaded executable matched the artifact's SHA-256 manifest.
+The downloaded `SKEVRO-0.0.3-Setup.exe` matched the artifact's SHA-256 manifest.
 
 ```text
-306e4dffeb0343125670fdab35cd9a08d8e8a484815fe29429b89822e3b82352
+0aae54863e2bfab023fa42211d65fc0debebb5f8a1d597ca111649305757ce57
 ```
 
-[Installer artifact](https://github.com/jenaiqu/Cassini/actions/runs/48215254326/artifacts/16243021172) · [Build results and logs](https://github.com/jenaiqu/Cassini/actions/runs/48215254326) · [Desktop instructions and timings](docs/SKEVRO_DESKTOP.md#workstation-and-startup-candidate)
+[Windows installer](https://github.com/jenaiqu/Cassini/actions/runs/48223492318/artifacts/16247046052) · [Build logs](https://github.com/jenaiqu/Cassini/actions/runs/48223492318) · [Desktop instructions](docs/SKEVRO_DESKTOP.md#ascii-archer-identity)
 
 ## Blocked
 
-Permanent archer integration awaits owner approval of the separate preview. Windows 10 and 11 client acceptance, native GUI startup timing, upgrade from 0.0.1, full owner/unrelated-user ACL acceptance and actual local-model inference remain pending. The Windows runner used a disposable profile and deterministic local fixtures. The installer is unsigned.
+Native Windows 10 and 11 client startup visuals, shortcut appearance, upgrades and live-model inference still require a workstation test. The Windows installer is unsigned.
 
 ## Test result
 
-Linux Tk workstation baseline
+Linux X11 full regression
 
 ```text
-19 passed in 8.19s
+846 passed, 6 skipped in 48.27s
 ```
 
-Linux Tk targeted and full regression suites
+Windows Server 2022 targeted regression
 
 ```text
-32 passed in 9.56s
-846 passed, 6 skipped in 45.06s
+77 passed, 5 skipped in 42.88s
 ```
 
-Windows Server 2022 targeted suite
-
-```text
-77 passed, 5 skipped in 44.72s
-```
-
-Ruff, size checks, compilation, workflow lint and the frozen-file comparison passed. The two new test files leave existing tests intact. Linux startup was 547 ms from process spawn with a fresh profile and 330 ms median across five subsequent launches. In-process readiness fell from 284 ms to 154–169 ms across two samples after removing the fixed visual wait. Console delivery and rich text rendering measurements are in the desktop guide.
+Local startup checks verified exact preservation of the approved text, composition at two window sizes, Skip, the reduced-motion first frame, the live startup log and header icon. Ruff, size checks, compilation, workflow lint and frozen-file comparisons passed. Existing tests and specs are unchanged. The Windows runner verified bundled assets, installer metadata, installation, shortcut targets, bundled Core, uninstall and profile preservation.
 
 ## Deviations
 
-Startup uses the existing Tk event loop and Core worker. It offers a skippable source-excerpt transition while the archer awaits approval. Live startup records and static code carry separate labels. Provider checks do not generate, load, or launch anything. SQLite integrity checks report a budget interruption as degraded and prevent workspace opening on a confirmed integrity failure. The graph, approval and update capabilities retain the established authority boundaries.
+The smallest Windows icons use a tonal silhouette. The desktop startup artwork retains every glyph and displays a bounded 1.64-second animation concurrently with the Core. A fast workspace launch can end the animation early.
 
 ## Questions
 
-Approve the archer preview or identify the pose or character details to revise. For Windows acceptance, install the 0.0.2 test artifact on a disposable profile and run the [clean-machine checklist](docs/SKEVRO_DESKTOP.md#clean-machine-acceptance).
+Validate the branded installer and startup visuals on the target Windows client using the existing clean-machine checklist.
