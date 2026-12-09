@@ -9,7 +9,14 @@ from skevro.widgets import BLACK, MONO
 
 ASSETS = Path(__file__).with_name("assets")
 COLS, ROWS = 88, 44
-DURATION = 1640
+FRAMES = (
+    *(("Assemble", "assemble", ink, 42) for ink in range(20, 100, 8)),
+    ("Assembled", "assemble", 100, 150),
+    ("Raise", "raise", 100, 240),
+    ("Draw", "draw", 100, 390),
+    ("Release", "release", 100, 140),
+    ("Settle", "draw", 100, 300),
+)
 
 
 @lru_cache(maxsize=1)
@@ -20,20 +27,6 @@ def artwork() -> dict:
 def set_brand(app) -> None:
     app.brand_mark = tk.PhotoImage(master=app.root, file=ASSETS / "archer-mark.png")
     app.root.iconphoto(True, app.brand_mark)
-
-
-def frame_at(milliseconds: float) -> tuple[str, int]:
-    if milliseconds < 420:
-        return "assemble", min(100, 20 + 8 * int(milliseconds // 42))
-    if milliseconds < 570:
-        return "assemble", 100
-    if milliseconds < 810:
-        return "raise", 100
-    if milliseconds < 1200:
-        return "draw", 100
-    if milliseconds < 1340:
-        return "release", 100
-    return "draw", 100
 
 
 @lru_cache(maxsize=16)
@@ -61,10 +54,9 @@ class Archer(tk.Canvas):
         self.pose = None
         self.bind("<Configure>", lambda _: self.redraw())
 
-    def frame(self, progress: float) -> None:
-        pose = frame_at(progress * DURATION)
-        if pose != self.pose:
-            self.pose = pose
+    def frame(self, pose: str, ink: int) -> None:
+        if (pose, ink) != self.pose:
+            self.pose = (pose, ink)
             self.redraw()
 
     def redraw(self) -> None:

@@ -2,10 +2,9 @@
 import html
 import json
 import sys
-from itertools import groupby
 from pathlib import Path
 
-from skevro.brand import COLS, DURATION, ROWS, frame_at, layers
+from skevro.brand import COLS, FRAMES, ROWS, layers
 
 WIDTH, HEIGHT = COLS, ROWS
 
@@ -24,14 +23,9 @@ def render(pose: str, shown: int) -> tuple[str, str]:
 
 def storyboard() -> list[dict]:
     frames = []
-    for (pose, shown), times in groupby(range(DURATION), key=frame_at):
-        label = pose.capitalize()
-        if pose == "draw" and frames[-1]["label"] == "Release":
-            label = "Settle"
-        elif pose == "assemble" and shown == 100:
-            label = "Assembled"
+    for label, pose, shown, duration in FRAMES:
         plain, markup = render(pose, shown)
-        frames.append(dict(label=label, ms=len(list(times)), text=plain, markup=markup))
+        frames.append(dict(label=label, ms=duration, text=plain, markup=markup))
     return frames
 
 

@@ -4,13 +4,14 @@ from threading import Thread
 from time import strftime
 from tkinter import ttk
 
-from skevro.brand import DURATION, Archer
-from skevro.motion import Motion
+from skevro.brand import FRAMES, Archer
 from skevro.startup import check_model, initialize
 from skevro.widgets import button, show, text_box
 
-SOURCE = ("backend.diagnostics()", "PRAGMA quick_check(1)", "active(state(backend.data))",
-          "configured_provider(provider, None)")
+SOURCE = ("result = backend.diagnostics()", "quick_check(backend.data / name)",
+          'db.execute("PRAGMA quick_check(1)")', "selected = active(state(backend.data))",
+          "legacy = backend.legacy()", "route = effective_config(None, selected)",
+          "configured_provider(provider, None)", "start_probe(selected)")
 
 
 class Boot:
@@ -20,13 +21,13 @@ class Boot:
         self.records = []
         self.probe = None
         self.notice = None
-        self.source_count = 0
+        self.visual_done = False
+        self.startup = None
         self.panel = ttk.Frame(app.root, padding=28)
         self.panel.pack(fill="both", expand=True)
         self.layout()
         self.retry = None
-        self.motion = Motion(app.after, lambda: app.preferences["reduced"])
-        self.motion.play(DURATION, self.frame)
+        self.panel.bind("<Map>", self.start_animation)
         self.open()
         self.refresh()
 
@@ -42,15 +43,31 @@ class Boot:
         controls.pack(side="bottom", fill="x")
         self.message = ttk.Label(controls, text="Opening local Quasar storage…", wraplength=355)
         self.message.pack(anchor="w", pady=(6, 9))
-        button(controls, "Skip animation", self.skip)
         self.archer = Archer(main)
         self.archer.pack(fill="both", expand=True)
-        ttk.Label(side, text="Startup diagnostics", style="Muted.TLabel").pack(anchor="w", pady=(5, 9))
+        ttk.Label(side, text="Reference code", style="Muted.TLabel").pack(anchor="w", pady=(5, 9))
+        excerpt = ttk.Frame(side)
+        excerpt.pack(fill="x")
+        self.code = text_box(excerpt, height=len(SOURCE))
+        ttk.Label(side, text="Live startup checks", style="Muted.TLabel").pack(anchor="w", pady=(13, 9))
         self.log = text_box(side, height=12)
 
-    def frame(self, fraction):
-        self.source_count = max(1, min(len(SOURCE), 1 + int(fraction * DURATION / 45)))
-        self.archer.frame(fraction)
+    def start_animation(self, _event):
+        self.panel.unbind("<Map>")
+        self.animate(len(FRAMES) - 1 if self.app.preferences["reduced"] else 0)
+
+    def animate(self, index: int) -> None:
+        if index == len(FRAMES):
+            self.visual_done = True
+            self.reveal()
+            return
+        _, pose, ink, duration = FRAMES[index]
+        self.archer.frame(pose, ink)
+        show(self.code, "\n".join(SOURCE[:index // 2 + 1]))
+        if self.app.preferences["reduced"]:
+            self.animate(len(FRAMES))
+        else:
+            self.app.after(duration, self.animate, index + 1)
 
     def open(self):
         self.message.configure(text="Opening local Quasar storage…")
@@ -73,9 +90,7 @@ class Boot:
             pass
         self.records = self.records[-24:]
         if self.panel.winfo_exists():
-            lines = ("REFERENCE / startup excerpts", *SOURCE[:self.source_count], "",
-                     "LIVE / startup checks", *self.records)
-            show(self.log, "\n".join(lines))
+            show(self.log, "\n".join(self.records))
             self.log.see("end")
         else:
             for line in self.records:
@@ -89,8 +104,15 @@ class Boot:
             self.app.after(75, self.refresh)
 
     def ready(self, startup):
-        result, selected = startup
-        self.motion.cancel()
+        self.startup = startup
+        self.message.configure(text="Quasar Core ready.")
+        self.reveal()
+
+    def reveal(self):
+        if not self.visual_done or self.startup is None or self.app.closing:
+            return
+        result, selected = self.startup
+        self.startup = None
         self.app._started(result)
         self._emit("Ready", f"{self.app.space} workspace restored")
         if selected:
@@ -103,12 +125,7 @@ class Boot:
     def _probe(self, selected):
         self.queue.put((None, check_model(selected, self._emit)))
 
-    def skip(self):
-        self.motion.cancel()
-        self.frame(1)
-
     def error(self, message):
-        self.skip()
         self._emit("Failed", f"Required startup checks: {message}")
         self._emit("Skipped", "Workspace and model checks require local storage")
         self.message.configure(text=f"Core startup failed. {message}")
