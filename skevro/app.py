@@ -14,6 +14,7 @@ from cassini.op_store import transient_contention
 from cassini.runtime_contracts import RuntimeError as CoreError
 from skevro.activity import audit_line, model_summary
 from skevro.boot import Boot
+from skevro.chat import core
 from skevro.console import Console
 from skevro.core import DesktopCore
 from skevro.docking import Dock
@@ -21,7 +22,7 @@ from skevro.session import AlreadyOpen, WORKSPACES, load_layout, save_layout, si
 from skevro.shell import footer, header, navigation
 from skevro.systems import Systems
 from skevro.widgets import BLACK, button, theme
-from skevro.workspaces import core, knowledge, operations, projects
+from skevro.workspaces import knowledge, operations, projects
 
 
 class Application:
@@ -90,6 +91,11 @@ class Application:
         if not self.console_visible:
             self.toggle_console()
         self.console.tabs.select({"Core": 0, "Operations": 0, "Knowledge": 2}[name])
+
+    def model_status(self):
+        self.navigate("Systems")
+        self.systems.tabs.select(0)
+        self.systems.status()
 
     def palette(self):
         if not self.ready:

@@ -1,6 +1,8 @@
 """A persistent native split that can dock the console beside or below the workspace."""
 from tkinter import ttk
 
+from skevro.motion import Motion
+
 
 class Dock:
     def __init__(self, root, app, preferences):
@@ -9,6 +11,7 @@ class Dock:
         self.location = preferences["dock"]
         self.visible = preferences["console"]
         self.maximized = False
+        self.motion = Motion(app.after, lambda: preferences["reduced"])
         self.panes = {name: ttk.Panedwindow(root, orient=orientation, style="Work.TPanedwindow")
                       for name, orientation in (("bottom", "vertical"), ("right", "horizontal"))}
         self.body = ttk.Frame(root)
@@ -39,6 +42,7 @@ class Dock:
             self.preferences[key] = self.pane.sashpos(0)
 
     def move(self):
+        self.motion.cancel()
         self.remember()
         if self.visible:
             self.pane.forget(self.console)
@@ -51,6 +55,7 @@ class Dock:
         self._attach()
 
     def toggle(self):
+        self.motion.cancel()
         if self.visible:
             self.remember()
             self.pane.forget(self.console)
@@ -64,4 +69,9 @@ class Dock:
             self.toggle()
         self.remember()
         self.maximized = not self.maximized
+        start = self.pane.sashpos(0)
         self.restore()
+        target = self.pane.sashpos(0)
+        self.pane.sashpos(0, start)
+        self.motion.play(180, lambda fraction: self.pane.sashpos(
+            0, round(start + (target-start) * (1 - (1-fraction)**3))))

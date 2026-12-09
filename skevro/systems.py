@@ -13,8 +13,9 @@ from skevro.widgets import button, heading, show, text_box
 class Systems:
     def __init__(self, app, parent):
         self.app = app
+        app.systems = self
         heading(parent, "Systems", "Local models, diagnostics and display preferences")
-        tabs = ttk.Notebook(parent)
+        self.tabs = tabs = ttk.Notebook(parent)
         tabs.pack(fill="both", expand=True)
         for name, build in (("Model setup", self._models), ("Diagnostics", self._diagnostics),
                             ("Preferences", self._preferences), ("Updates", self._updates)):
@@ -107,6 +108,7 @@ class Systems:
                     self.selected.configure(values=(*current, selected["model"]))
                 self.selected.set(selected["model"])
             show(self.result, result)
+            self.app.model_notice.configure(text=availability(result))
 
         self.app.run("Read model status", lambda: self.app.core.model("status"), display)
 
@@ -156,3 +158,15 @@ class Systems:
             "Includes local-model onboarding, persistent conversations, read-only project and audit inspection, "
             "a bounded Knowledge graph and dockable technical console."
         )).pack(anchor="w")
+
+
+def availability(result: dict) -> str:
+    if result.get("legacy_configuration_error") or result["state"] == "configuration_error":
+        return "Check model configuration"
+    if result["state"] != "selected":
+        return "Check model status"
+    if result["connection"] != "reachable":
+        return "Runtime unavailable · Retry"
+    if not result["available"]:
+        return "Selected model unavailable · Retry"
+    return "Model listed · View status"

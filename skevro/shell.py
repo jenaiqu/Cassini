@@ -35,4 +35,4 @@ def footer(app):
     ttk.Label(frame, text="Layouts", style="Muted.TLabel").pack(side="left", padx=(0, 10))
     for label, target in (("Core", "Core"), ("Engineering", "Operations"), ("Research", "Knowledge")):
         button(frame, label, lambda name=target: app.preset(name))
-    ttk.Label(frame, text="Local workspace", style="Muted.TLabel").pack(side="right")
+    app.model_notice = button(frame, "Check model status", app.model_status, "right")
