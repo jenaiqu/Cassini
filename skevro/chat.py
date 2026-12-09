@@ -5,6 +5,7 @@ from tkinter import simpledialog, ttk
 from cassini.config import ConfigError
 from cassini.inference_diagnostics import reply_hint
 from skevro.composer import Composer
+from skevro.history import browse
 from skevro.inspector import core_panes
 from skevro.transcript import Transcript
 from skevro.widgets import button
@@ -14,10 +15,9 @@ def core(app, parent):
     area, inspector = core_panes(app, parent)
     bar = ttk.Frame(area)
     bar.pack(fill="x", pady=(0, 7))
-    history = ttk.Combobox(bar, state="readonly", width=28)
-    history.pack(side="left", padx=(0, 7))
+    history = ttk.Combobox(bar, state="readonly", width=16)
+    conversations = []
     transcript = Transcript(area)
-    _conversation_controls(app, bar, transcript)
 
     def display(items):
         transcript.reset(items)
@@ -26,6 +26,7 @@ def core(app, parent):
     def refresh():
         def loaded(result):
             items, model = result
+            conversations[:] = reversed(items)
             inspector.model(model)
             history.configure(values=[item["id"] for item in reversed(items)])
             history.set(app.conversation or "")
@@ -44,12 +45,24 @@ def core(app, parent):
             transcript.empty("Start a conversation below.")
             inspector.show_conversation(None)
 
-    button(bar, "New conversation", lambda: (history.set(""), choose()))
+    _history_controls(app, bar, history, conversations, choose, display, transcript)
     composer = Composer(app, area, transcript, history, refresh, inspector, _reply_detail)
     history.bind("<<ComboboxSelected>>", choose)
     history.set(app.conversation or "")
     transcript.empty("Loading conversation…" if app.conversation else "Start a conversation below.")
     _restore_history(app, history, choose, refresh)
+
+
+def _history_controls(app, bar, history, conversations, choose, display, transcript):
+    def load_earlier():
+        if key := app.conversation:
+            app.run("Load a wider history window", lambda: app.core.turns(key, limit=100),
+                    lambda items: (display(items), transcript.view.yview_moveto(0)), quiet=True)
+
+    button(bar, "New", lambda: (history.set(""), choose()))
+    button(bar, "History", lambda: browse(app, conversations, lambda key: (history.set(key), choose())))
+    button(bar, "More turns", load_earlier)
+    _conversation_controls(app, bar, transcript)
 
 
 def _restore_history(app, history, choose, refresh):

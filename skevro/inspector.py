@@ -6,16 +6,21 @@ from skevro.widgets import button
 
 class Inspector:
     def __init__(self, pane):
-        self.panel = ttk.Frame(pane, style="Rail.TFrame", padding=12)
-        ttk.Label(self.panel, text="SESSION INSPECTOR", style="Rail.TLabel").pack(anchor="w")
-        self.selection = self.label("Selected model will appear here")
+        self.panel = ttk.Frame(pane, style="Rail.TFrame", padding=(12, 10))
+        self.section("Model")
+        self.selection = self.label("No model status yet")
+        self.section("Session")
         self.conversation = self.label("New conversation")
+        self.section("Latest request")
         self.request = self.label("Idle")
         self.metrics = self.label("")
 
+    def section(self, text):
+        ttk.Label(self.panel, text=text, style="Rail.Heading.TLabel").pack(anchor="w", pady=(4, 0))
+
     def label(self, text):
         label = ttk.Label(self.panel, text=text, style="Rail.TLabel", wraplength=215, justify="left")
-        label.pack(fill="x", pady=(8, 4))
+        label.pack(fill="x", pady=(3, 8))
         return label
 
     def model(self, model):
@@ -49,6 +54,7 @@ def core_panes(app, parent):
     area = ttk.Frame(pane, padding=(0, 0, 7, 0))
     pane.add(area, weight=4)
     inspector = Inspector(pane)
+    button(bar, "Model settings", app.model_status, "right")
 
     def toggle():
         visible = str(inspector.panel) in pane.panes()
@@ -63,4 +69,13 @@ def core_panes(app, parent):
     control = button(bar, "Show inspector", toggle, "right")
     if app.preferences["inspector"]:
         toggle()
+    pane.bind("<Configure>", lambda event: fit_inspector(event.width, pane, inspector, app.preferences))
     return area, inspector
+
+
+def fit_inspector(width, pane, inspector, preferences):
+    if preferences["inspector"] and str(inspector.panel) in pane.panes() and width >= 420:
+        position = pane.sashpos(0)
+        low, high = max(250, width-235), width-140
+        if position < low or position > high:
+            pane.sashpos(0, min(high, max(low, position)))

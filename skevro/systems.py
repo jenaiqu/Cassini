@@ -131,13 +131,17 @@ class Systems:
     def _diagnostics(self, parent):
         toolbar = ttk.Frame(parent)
         toolbar.pack(fill="x")
-        output = text_box(parent)
         button(toolbar, "Inspect Core", lambda: self.app.run(
             "Run diagnostics", self.app.core.diagnostics, lambda result: show(output, result)))
+        button(toolbar, "Sample resources", lambda: self.app.run(
+            "Sample local resources", self.app.core.resources, lambda result: show(output, resource_text(result))))
+        output = text_box(parent)
+        show(output, "Inspect Core or sample the resources reported by this computer.")
 
     def _preferences(self, parent):
         for key, label in (("compact", "Compact controls"), ("reduced", "Reduce motion"),
-                           ("remember_draft", "Remember unsent input on this device")):
+                           ("remember_draft", "Remember unsent input on this device"),
+                           ("full_intro", "Play the full archer intro at launch")):
             variable = tk.BooleanVar(value=self.app.preferences[key])
 
             def changed(name=key, flag=variable):
@@ -165,3 +169,15 @@ def availability(result: dict) -> str:
     if not result["available"]:
         return "Selected model unavailable · Retry"
     return "Model listed · View status"
+
+
+def resource_text(result: dict) -> str:
+    labels = (("cpu_percent", "CPU use", "%"), ("available_memory", "Available memory", "GiB"),
+              ("available_disk", "Available storage", "GiB"))
+    lines = []
+    for key, label, unit in labels:
+        value = result.get(key)
+        amount = ("Unavailable" if value is None else
+                  f"{value / 1024**3:.2f} {unit}" if unit == "GiB" else f"{value:.1f}{unit}")
+        lines.append(f"{label}   {amount}")
+    return "\n".join(lines)

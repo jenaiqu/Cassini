@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 from cassini import __version__
 from cassini.background import Background
+from cassini.background_resources import sample_telemetry
 from cassini.background_research import inspect as research_status
 from cassini.config import ConfigError, load_config
 from cassini.inference_diagnostics import capture, outcome_details
@@ -57,13 +58,17 @@ class DesktopCore:
             return dict(runtime.status(), version=__version__, core="ready",
                         database="SQLite", desktop_transport="in-process")
 
+    def resources(self) -> dict:
+        snapshot = sample_telemetry(self.data / "conversations.db")
+        return {key: value for key, value in asdict(snapshot).items() if key != "started_at"}
+
     def conversations(self) -> list:
         with Quasar(self.data) as runtime:
             return [asdict(item) for item in runtime.conversations()[-100:]]
 
-    def turns(self, conversation: str) -> list:
+    def turns(self, conversation: str, *, limit: int = 40) -> list:
         with Quasar(self.data) as runtime:
-            return [asdict(turn) for turn in runtime.history(conversation, limit=40)]
+            return [asdict(turn) for turn in runtime.history(conversation, limit=limit)]
 
     def chat_model(self) -> dict:
         selected = active(state(self.data))
@@ -98,7 +103,8 @@ class DesktopCore:
         with Quasar(self.data, self.legacy()) as runtime:
             web = runtime.knowledge
             scope = project or None
-            return dict(provenance=web.provenance(key, project=scope),
+            return dict(record=asdict(web.store.get(key, project=scope)),
+                        provenance=web.provenance(key, project=scope),
                         edges=[asdict(edge) for edge in web.walk(key, project=scope, limit=16)])
 
     def operations(self, project: str) -> dict:
@@ -132,7 +138,7 @@ class DesktopCore:
             operation = ops.submit if action == "queue" else ops.stop
             return operation(job, project=project or None)
 
-    def projects(self, project: str) -> dict:
+    def projects(self, project: str, *, related: bool = False) -> dict:
         with Quasar(self.data, self.legacy()) as runtime:
             bg = Background(runtime.operations)
             scope = bg.missions.scope(project)
@@ -140,8 +146,13 @@ class DesktopCore:
                 rows = db.execute("""SELECT id FROM m5_mission WHERE owner=? AND node=? AND project=?
                     ORDER BY created DESC,id LIMIT 30""", (bg.ops.owner, bg.ops.store.node, scope))
                 keys = [row[0] for row in rows]
-            return dict(missions=[bg.missions.inspect(scope, key) for key in keys],
-                        decisions=decision_history(bg.missions, scope))
+            result = dict(missions=[bg.missions.inspect(scope, key) for key in keys],
+                          decisions=decision_history(bg.missions, scope))
+            if related:
+                result["jobs"] = bg.ops.records(project=scope, limit=15)
+                result["knowledge"] = [asdict(item) for item in runtime.knowledge.search(
+                    KnowledgeQuery("", scope, limit=15))]
+            return result
 
     def inspect_mission(self, project: str, key: str) -> dict:
         with Quasar(self.data, self.legacy()) as runtime:

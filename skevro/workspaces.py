@@ -23,8 +23,8 @@ def projects(app, parent):
         def display(result):
             scope[0] = selected
             rows(tree, [(row["id"], (row["purpose"], row["state"], row["id"])) for row in result["missions"]])
-            show(details, {"decisions": result["decisions"]})
-        app.run("Read project", lambda: app.core.projects(selected), display)
+            show(details, {key: result[key] for key in ("decisions", "jobs", "knowledge")})
+        app.run("Read project", lambda: app.core.projects(selected, related=True), display)
 
     def inspect(_event):
         if tree.selection():
@@ -107,6 +107,6 @@ def draw_graph(graph, details, key, result):
         tag = f"edge-{index}"
         graph.create_rectangle(330, y-13, 460, y+13, outline=MUTED, fill=BLACK, tags=tag)
         graph.create_text(395, y, text=peer[:12], fill=WHITE, font=MONO, tags=tag)
-        graph.tag_bind(tag, "<ButtonRelease-1>", lambda _, item=edge: show(details, item))
+        graph.tag_bind(tag, "<ButtonRelease-1>", lambda _, item=edge: show(details, {"relationship": item, "provenance": result["provenance"]}))
     graph.configure(scrollregion=graph.bbox("all"))
     show(details, result)
