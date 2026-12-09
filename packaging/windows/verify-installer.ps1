@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [Parameter(Mandatory)][string]$Logs,
-    [string]$PreviousInstaller = ""
+    [string]$PreviousInstaller = "",
+    [string]$PreviousVersion = "0.0.5"
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -58,7 +59,7 @@ try {
             '/NOCLOSEAPPLICATIONS', '/TASKS=desktopicon', "/DIR=`"$Target`"", "/LOG=`"$PreviousLog`"")
         Require-File $Installed
         $PreviousInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($Installed)
-        if ($PreviousInfo.FileVersion -ne '0.0.4') { throw "The previous installer did not install version 0.0.4." }
+        if ($PreviousInfo.FileVersion -ne $PreviousVersion) { throw "The previous installer did not install $PreviousVersion." }
     }
     Invoke-Step 'Silent installation or in-place upgrade' $Installer @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
         '/NOCLOSEAPPLICATIONS', '/TASKS=desktopicon', "/DIR=`"$Target`"", "/LOG=`"$InstallLog`"")
