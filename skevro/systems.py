@@ -24,9 +24,9 @@ class Systems:
             build(page)
 
     def _models(self, parent):
-        self.instructions = ttk.Label(parent, wraplength=660, text=(
-            "Choose a runtime, discover installed models, select one and test it. "
-            "If Ollama is missing, use Get Ollama. You can use SKEVRO without a model."))
+        ttk.Label(parent, text="Local inference", style="Section.TLabel").pack(anchor="w")
+        self.instructions = ttk.Label(parent, wraplength=500, style="Muted.TLabel", text=(
+            "Choose a runtime, find a model on this computer, then run a test."))
         self.instructions.pack(anchor="w", pady=(0, 8))
         controls = ttk.Frame(parent)
         controls.pack(fill="x", pady=(0, 8))
@@ -34,9 +34,9 @@ class Systems:
         self.runtime.set("ollama")
         self.runtime.pack(side="left", padx=(0, 7))
         self.selected = ttk.Combobox(controls, values=(), state="readonly", width=24)
-        self.selected.pack(side="left", padx=(0, 7))
+        self.selected.pack(side="left", fill="x", expand=True, padx=(0, 7))
         self.runtime.bind("<<ComboboxSelected>>", lambda _: self._reset_models())
-        button(controls, "Discover", self.discover)
+        button(controls, "Discover", self.discover, style="Primary.TButton")
         button(controls, "Use model", self.connect)
         button(controls, "Test", self.test)
         details = ttk.Frame(parent)
@@ -46,7 +46,8 @@ class Systems:
         button(details, "Register GGUF", self.register)
         button(details, "Skip / finish setup", self.finish)
         button(details, "Get Ollama", self.install_help)
-        self.result = text_box(parent)
+        ttk.Separator(parent).pack(fill="x", pady=(4, 7))
+        self.result = text_box(parent, framed=False, technical=False)
         show(self.result, "Model setup is optional. Discovery uses the runtime’s default local address.")
 
     def install_help(self):
@@ -66,7 +67,7 @@ class Systems:
             choices = result["models"]
             self.selected.configure(values=choices)
             self.selected.set(choices[0] if choices else "")
-            show(self.result, result if choices else (
+            show(self.result, "Available models\n\n" + "\n".join(choices) if choices else (
                 "The runtime is reachable. Install a model in that runtime, then run discovery again."))
         def unavailable(message):
             if self.runtime.get() != runtime:
@@ -107,7 +108,7 @@ class Systems:
                 if selected["model"] not in current:
                     self.selected.configure(values=(*current, selected["model"]))
                 self.selected.set(selected["model"])
-            show(self.result, result)
+            show(self.result, model_report(result))
             self.app.model_notice.configure(text=availability(result))
 
         self.app.run("Read model status", lambda: self.app.core.model("status"), display)
@@ -180,4 +181,23 @@ def resource_text(result: dict) -> str:
         amount = ("Unavailable" if value is None else
                   f"{value / 1024**3:.2f} {unit}" if unit == "GiB" else f"{value:.1f}{unit}")
         lines.append(f"{label}   {amount}")
+    if result.get("sampled_utc"):
+        lines.insert(0, f"Snapshot  {result['sampled_utc']}  ·  on demand\n")
+    if result.get("logical_processors") is not None:
+        lines.append(f"Logical processors   {result['logical_processors']}")
     return "\n".join(lines)
+
+
+def model_report(result: dict) -> str:
+    primary = result.get("primary") or {}
+    if not primary:
+        return availability(result) if result.get("error") or result.get("legacy_configuration_error") else "No managed model selected."
+    fields = [f"Model   {primary['model']}", f"Runtime   {primary['runtime']}",
+              f"Profile   {primary['profile']}", f"Connection   {result.get('connection') or 'unknown'}"]
+    for key, label in (("available", "Listed"), ("loaded", "Resident")):
+        value = result.get(key)
+        state = "Yes" if value is True else "No" if value is False else "Unknown"
+        fields.append(f"{label}   {state}")
+    if result.get("error"):
+        fields.extend(("", result["error"]))
+    return "\n".join(fields)

@@ -1,7 +1,9 @@
 """Typed, in-process desktop calls to the authoritative Quasar services."""
+import os
 import sqlite3
 from contextlib import closing
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -60,7 +62,9 @@ class DesktopCore:
 
     def resources(self) -> dict:
         snapshot = sample_telemetry(self.data / "conversations.db")
-        return {key: value for key, value in asdict(snapshot).items() if key != "started_at"}
+        measured = {key: value for key, value in asdict(snapshot).items() if key != "started_at"}
+        return dict(measured, sampled_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    logical_processors=os.cpu_count())
 
     def conversations(self) -> list:
         with Quasar(self.data) as runtime:
@@ -68,7 +72,10 @@ class DesktopCore:
 
     def turns(self, conversation: str, *, limit: int = 40) -> list:
         with Quasar(self.data) as runtime:
-            return [asdict(turn) for turn in runtime.history(conversation, limit=limit)]
+            turns = [asdict(turn) for turn in runtime.history(conversation, limit=limit)]
+        if turns:
+            timestamps(self.data / "conversations.db", conversation, turns)
+        return turns
 
     def chat_model(self) -> dict:
         selected = active(state(self.data))
@@ -175,3 +182,16 @@ def _audit(path: Path, owner: str, project: str, after: int | None) -> list:
             JOIN op_job j ON j.id=a.job WHERE j.owner=? AND j.project=? AND a.seq>?
             ORDER BY a.seq {direction} LIMIT 25""", (owner, project, after or 0))
         return [dict(row) for row in records]
+
+
+def timestamps(path: Path, conversation: str, turns: list) -> None:
+    by_id = {turn["id"]: turn for turn in turns}
+    with closing(sqlite3.connect(path.absolute().as_uri()+"?mode=ro", uri=True, timeout=.2)) as db:
+        records = db.execute("""SELECT seq,kind,ts,CASE WHEN kind IN ('completed','failed')
+             THEN json_extract(data,'$.turn') END FROM events
+             WHERE task_id=? AND seq>=? ORDER BY seq LIMIT ?""",
+                             (conversation, min(by_id), 4*len(by_id)+1))
+        for seq, kind, timestamp, target in records:
+            turn = by_id.get(seq if kind == "request" else target)
+            if turn is not None:
+                turn["requested_at" if kind == "request" else "finished_at"] = timestamp

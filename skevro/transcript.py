@@ -3,28 +3,36 @@ import re
 import tkinter as tk
 from collections import deque
 
+from skevro.code_view import code_window, highlight, language
+from skevro.theme import LINK, META, SECTION
 from skevro.motion import Motion
 from skevro.widgets import ACCENT, AQUA, COPPER, MONO, MUTED, RAISED, text_box
 
 PAGE_CHARS = 600_000
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\r\n]*)\r?\n", re.MULTILINE)
-INLINE = re.compile(r"(`[^`\n]+`|^#{1,6} [^\n]+|^ *(?:[-+*]|\d+[.)]) +|\$\$[^$]+\$\$|\$[^$\n]+\$)", re.MULTILINE)
+INLINE = re.compile(r"(^[ \t]*\|[^\n]*\||\[[^\]\n]+\]\(https?://[^\s)]+\)|`[^`\n]+`|^#{1,6} [^\n]+|^ *(?:[-+*]|\d+[.)]) +|\$\$[^$]+\$\$|\$[^$\n]+\$)", re.MULTILINE)
 
 
-def blocks(text: str):
-    """Yield plain text or fenced code. Unclosed fences remain copyable."""
+def formatted_blocks(text: str):
+    """Yield (kind, text, language), preserving unmatched code to the end."""
     pos = 0
     while match := FENCE.search(text, pos):
         start = match.end()
         marker = match[1]
         closing = re.compile(r"^ {0,3}" + re.escape(marker[0]) + "{" + str(len(marker))
                              + r",}[ \t]*\r?(?:\n|$)", re.MULTILINE).search(text, start)
-        yield "body", text[pos:match.start()]
-        yield "code", text[start:closing.start() if closing else len(text)]
+        yield "body", text[pos:match.start()], ""
+        yield "code", text[start:closing.start() if closing else len(text)], language(match[2])
         if not closing:
             return
         pos = closing.end()
-    yield "body", text[pos:]
+    yield "body", text[pos:], ""
+
+
+def blocks(text: str):
+    """Yield plain text or fenced code. Unclosed fences remain copyable."""
+    for kind, content, _ in formatted_blocks(text):
+        yield kind, content
 
 
 class Transcript:
@@ -32,20 +40,27 @@ class Transcript:
         self.view = text_box(parent, technical=False, framed=False)
         self.messages = deque()
         self.content = {}
+        self.languages = {}
         self.total = 0
         self.serial = 0
         self.placeholder = True
         self.animation = None
         self.copy_menu = tk.Menu(self.view, tearoff=False)
-        self.view.tag_configure("speaker", spacing1=11, spacing3=5, font=MONO)
+        self.view.tag_configure("speaker", spacing1=14, spacing3=5, font=SECTION)
         self.view.tag_configure("code", background=RAISED, lmargin1=10, lmargin2=10, font=MONO)
-        self.view.tag_configure("heading", foreground=ACCENT, spacing1=4)
+        self.view.tag_configure("heading", foreground=ACCENT, spacing1=7, spacing3=3, font=SECTION)
+        self.view.tag_configure("code_header", foreground=LINK, background=RAISED, lmargin1=10, font=META,
+                                spacing1=4, spacing3=3)
+        self.view.tag_configure("table", font=MONO, background=RAISED, lmargin1=8, lmargin2=8)
+        self.view.tag_configure("link", foreground=LINK, underline=True)
+        self.view.tag_configure("timestamp", foreground=MUTED, font=META)
         self.view.tag_configure("inline", background=RAISED, font=MONO)
         self.view.tag_configure("math", foreground=AQUA)
         self.view.tag_configure("bullet", foreground=COPPER)
         self.view.tag_configure("notice", foreground=MUTED)
         self.view.bind("<Button-3>", self.menu)
         self.view.bind("<Shift-F10>", self.menu)
+        self.view.bind("<Double-Button-1>", self.open_at)
 
     def reset(self, rows=()):
         self.view.configure(state="normal")
@@ -55,11 +70,12 @@ class Transcript:
             self.view.tag_delete(*keys)
         self.messages.clear()
         self.content.clear()
+        self.languages.clear()
         self.total = 0
         self.placeholder = True
         for turn in rows:
-            self._insert("You", turn["request"])
-            self._insert("Quasar", turn["reply"] if turn["reply"] is not None else f"[{turn['status']}]")
+            self._insert("You", turn["request"], turn.get("requested_at"))
+            self._insert("Quasar", turn["reply"] if turn["reply"] is not None else f"[{turn['status']}]", turn.get("finished_at"))
             self._trim()
         self.latest()
         self.view.configure(state="disabled")
@@ -70,18 +86,18 @@ class Transcript:
         self.view.insert("end", text, "notice")
         self.view.configure(state="disabled")
 
-    def add(self, speaker, text):
+    def add(self, speaker, text, timestamp=None):
         view = self.view
         at_end = view.yview()[1] >= .999 and not view.tag_ranges("sel")
         view.mark_set("reading", view.index("@0,0"))
         view.configure(state="normal")
-        self._insert(speaker, text)
+        self._insert(speaker, text, timestamp)
         self._trim()
         view.configure(state="disabled")
         self.latest() if at_end else view.yview("reading")
         view.mark_unset("reading")
 
-    def _insert(self, speaker: str, text: str) -> None:
+    def _insert(self, speaker: str, text: str, timestamp: str | None = None) -> None:
         view = self.view
         if self.placeholder:
             view.delete("1.0", "end")
@@ -94,24 +110,50 @@ class Transcript:
         keys = [tag, marker]
         self.content[tag] = text
         view.tag_configure(marker, foreground=AQUA if speaker == "You" else COPPER)
-        view.insert("end", speaker.upper() + "\n", ("speaker", tag, marker))
-        for index, (kind, value) in enumerate(blocks(text)):
+        view.insert("end", speaker, ("speaker", tag, marker))
+        if isinstance(timestamp, str) and len(timestamp) >= 16:
+            view.insert("end", f"   {timestamp[11:16]} UTC", ("timestamp", tag))
+        view.insert("end", "\n", ("speaker", tag))
+        for index, (kind, value, syntax) in enumerate(formatted_blocks(text)):
             if kind == "code":
-                code_tag = f"code-{self.serial}-{index}"
-                self.content[code_tag] = value
-                keys.append(code_tag)
-                view.insert("end", value, ("code", tag, code_tag))
+                self._code(tag, index, value, syntax, keys)
             else:
                 self._body(value, tag)
         view.insert("end", "\n\n", tag)
         self.messages.append((tag, len(text), keys))
         self.total += len(text)
 
+    def _code(self, message, index, value, syntax, keys):
+        view = self.view
+        tag = f"code-{self.serial}-{index}"
+        self.content[tag], self.languages[tag] = value, syntax
+        keys.append(tag)
+        view.insert("end", (syntax or "text") + "  ·  Open code / copy\n", ("code_header", message, tag))
+        origin = view.index("end-1c")
+        view.insert("end", value, ("code", message, tag))
+        # Whole-source highlighting belongs in the optional inspector.
+        if len(value) <= 2500 and syntax in ("python", "py"):
+            highlight(view, origin, value, syntax)
+
+    def open_at(self, event):
+        at = f"@{event.x},{event.y}"
+        tags = self.view.tag_names(at)
+        if "code_header" in tags:
+            key = next((name for name in tags if name in self.languages), None)
+            if key:
+                self.open_code(key)
+                return "break"
+        return None
+
+    def open_code(self, key):
+        code_window(self.view.winfo_toplevel(), self.content[key], self.languages[key], lambda: self.copy(key))
+
     def _body(self, value, tag):
         pos = 0
         for match in INLINE.finditer(value):
             self.view.insert("end", value[pos:match.start()], tag)
-            style = {"#": "heading", "`": "inline", "$": "math"}.get(match[0][0], "bullet")
+            marker = match[0].lstrip()[0]
+            style = {"#": "heading", "`": "inline", "$": "math", "|": "table", "[": "link"}.get(marker, "bullet")
             self.view.insert("end", match[0], (style, tag))
             pos = match.end()
         self.view.insert("end", value[pos:], tag)
@@ -126,6 +168,7 @@ class Transcript:
             for key in keys:
                 self.view.tag_delete(key)
                 self.content.pop(key, None)
+                self.languages.pop(key, None)
             self.total -= size
 
     def emphasize(self, app):
@@ -158,6 +201,8 @@ class Transcript:
             key = next((tag for tag in tags if tag.startswith(prefix) and tag in self.content), None)
             if key is not None:
                 menu.add_command(label=label, command=lambda value=key: self.copy(value))
+        if code := next((tag for tag in tags if tag in self.languages), None):
+            menu.add_command(label="Open code", command=lambda: self.open_code(code))
         if view.tag_ranges("sel"):
             menu.add_command(label="Copy selection", command=lambda: view.event_generate("<<Copy>>"))
         if menu.index("end") is not None:
