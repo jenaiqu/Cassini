@@ -57,19 +57,28 @@ def workstation_styles(style, root, compact):
     style.map("TCombobox", fieldbackground=[("readonly", PANEL)], foreground=[("readonly", WHITE)])
 
 
-def text_box(parent, *, height=8, technical=True, framed=True) -> tk.Text:
+def text_box(parent, *, height=8, technical=True, framed=True, scroll_observer=None) -> tk.Text:
     frame = ttk.Frame(parent)
     frame.pack(fill="both", expand=True)
     widget = tk.Text(frame, bg=BLACK, fg=WHITE, insertbackground=WHITE, selectbackground=SELECT,
                      relief="flat", highlightthickness=int(framed), highlightbackground=LINE, font=MONO if technical else BODY,
                      height=height, wrap="word", padx=12, pady=10, undo=False)
-    scroll = ttk.Scrollbar(frame, command=widget.yview, style="Quiet.Vertical.TScrollbar")
+    def scroll_view(*args):
+        widget.yview(*args)
+        if scroll_observer:
+            scroll_observer(widget)
+
+    scroll = ttk.Scrollbar(frame, command=scroll_view, style="Quiet.Vertical.TScrollbar")
     widget.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right", fill="y")
     widget.pack(side="left", fill="both", expand=True)
     widget.configure(state="disabled", takefocus=True, highlightcolor=FOCUS)
     widget.bind("<Control-a>", lambda _: select_all(widget))
     widget.bind("<Control-A>", lambda _: select_all(widget))
+    if scroll_observer:
+        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>", "<Prior>", "<Next>",
+                         "<Control-Home>", "<Control-End>", "<B1-Motion>"):
+            widget.bind(sequence, lambda _: scroll_observer(widget), add="+")
     return widget
 
 

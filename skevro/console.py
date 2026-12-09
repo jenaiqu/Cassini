@@ -28,6 +28,7 @@ class Console:
         self.paused = False
         self.snapshot = None
         self.render_pending = False
+        self.following = {}
         self.buffers = {name: deque(maxlen=140) for name in ("Events", "Code", "Terminal", "Diagnostics")}
         self._controls(parent)
         self.motion = Motion(app.after, lambda: app.preferences["reduced"])
@@ -81,7 +82,7 @@ class Console:
             action.set(verbs[0])
             action.pack(side="left", padx=(0, 5))
             button(toolbar, "Run", lambda: self.app.terminal(action.get()))
-        view = text_box(panel, height=6, framed=False)
+        view = text_box(panel, height=6, framed=False, scroll_observer=self.scrolled)
         for level, color in (("Info", MUTED), ("Warning", AMBER), ("Error", ROSE), ("Arrival", AQUA)):
             view.tag_configure(level, foreground=color)
         view.bind("<Double-Button-1>", lambda event: self.details(view.index(f"@{event.x},{event.y}")))
@@ -89,6 +90,13 @@ class Console:
 
     def current(self):
         return self.tabs.tab(self.tabs.select(), "text")
+
+    def scrolled(self, view):
+        self.following[view] = False
+        self.app.after(0, self.follow_state, view)
+
+    def follow_state(self, view):
+        self.following[view] = view.yview()[1] >= .999
 
     def _tab_changed(self, _event):
         self.render()
@@ -103,7 +111,7 @@ class Console:
     def _flush(self):
         self.render_pending = False
         view = self.views[self.current()]
-        if not self.paused and view.yview()[1] >= .999 and not view.tag_ranges("sel"):
+        if not self.paused and self.following.get(view, True) and not view.tag_ranges("sel"):
             self.render(arrival=True)
 
     def render(self, *, arrival=False):
@@ -127,6 +135,7 @@ class Console:
                 view.insert("end", line + "\n", level)
         view.configure(state="disabled")
         view.see("end")
+        self.following[view] = True
         self.visible[name] = visible
         if arrival and visible:
             row = max(visible)

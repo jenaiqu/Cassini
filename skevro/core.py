@@ -116,7 +116,7 @@ class DesktopCore:
             events = _audit(ops.store.path, ops.owner, scope, None)
             screened(events, runtime._contains_key)
             return dict(scheduler={key: scheduler[key] for key in ("live", "paused", "automatic", "profile")},
-                        jobs=ops.records(project=scope), events=events, owner=ops.owner, scope=scope)
+                        jobs=ops.records(project=scope or None), events=events, owner=ops.owner, scope=scope)
 
     def events(self, project: str, *, owner: str, after: int) -> list:
         return _audit(self.data / "conversations.db", owner, project, after)

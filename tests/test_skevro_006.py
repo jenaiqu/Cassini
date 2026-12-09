@@ -38,6 +38,11 @@ def test_local_history_and_unavailable_telemetry():
         "CPU use   25.0%\nAvailable memory   Unavailable\nAvailable storage   2.00 GiB")
 
 
+def test_default_operations_scope_loads_without_a_project_slug(tmp_path):
+    core = DesktopCore(tmp_path / "data", tmp_path / "missing.toml")
+    assert core.operations("")["jobs"] == []
+
+
 def test_activity_categories_preserve_real_severity_and_sanitization():
     event = dict(at=20, kind="recovery_required", job="a"*32, seq=22, detail="fixture private payload")
     line = audit_line(event, history=False)
