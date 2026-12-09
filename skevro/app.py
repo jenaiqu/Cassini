@@ -20,7 +20,8 @@ from skevro.core import DesktopCore
 from skevro.docking import Dock
 from skevro.session import AlreadyOpen, WORKSPACES, load_layout, save_layout, single_instance, window_geometry
 from skevro.motion import Motion
-from skevro.shell import callback_failed, command_palette, footer, header, navigation, open_workspace
+from skevro.palette import command_palette
+from skevro.shell import callback_failed, footer, header, navigation, open_workspace
 from skevro.updates import UpdateError
 from skevro.widgets import theme
 
