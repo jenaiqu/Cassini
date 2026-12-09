@@ -14,7 +14,7 @@ The test installer targets Windows 10 22H2 (build 19045) and later on compatible
 
 ### Trigger or promote a build
 
-A repository writer must first publish the workflow on the default branch with the original `4fcfe72` commit in its history. Then choose **Actions → SKEVRO Windows installer (test) → Run workflow** and select the branch containing the reviewed commit. The normal GitHub run summary links to the compiled artifact after validation. The workflow also runs for `skevro-v0.0.1` when explicitly pushed. Both triggers produce test artifacts only, with 30-day retention.
+A repository writer must first publish the workflow on the default branch with the reviewed application candidate (`3ac7e56`) in its history. Then choose **Actions → SKEVRO Windows installer (test) → Run workflow** and select the branch containing the reviewed commit. The normal GitHub run summary links to the compiled artifact after validation. The workflow also runs for `skevro-v0.0.1` when explicitly pushed. Both triggers produce test artifacts only, with 30-day retention.
 
 To promote a verified artifact, an authorized maintainer should complete the Windows acceptance checklist, create a GitHub Release for the exact tested commit, attach the verified installer and checksum, describe its acceptance and signing status, and explicitly publish the release. If the installer is signed after the test run, verify the signature, regenerate its checksum and retest the signed file before publishing.
 
@@ -105,7 +105,7 @@ Batching console redraws and coalescing layout saves addressed the measured UI c
 
 ### Verify an empty local-model reply on Windows
 
-Use a development checkout containing the inference fix, or an installer built from that checkout. Previously published SKEVRO 0.0.1 installers do not contain this fix. The GitHub acceptance workflow pins the earlier application candidate.
+Use a development checkout containing the inference fix, or an installer built from that checkout. Use a Windows build from application candidate `3ac7e56` or later. Earlier SKEVRO 0.0.1 installers predate the fix.
 
 1. With the same Ollama installation and model available, record `ollama --version` and the selected model tag from **Systems → Model setup → Refresh status**. Use a disposable profile for the test.
 2. In PowerShell at the updated checkout, run these commands. Replace the sample tag with the actual installed tag. The metadata-only output omits the model's reply and any prompt text.

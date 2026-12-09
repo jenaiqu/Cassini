@@ -34,9 +34,9 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $revision -cne $expected) {
             throw "Checkout does not match the selected run commit."
           }
-          $baseline = '4fcfe72b5fb56be8f1d728ae698663f90f1b5568'
+          $baseline = '3ac7e5699a568d61905e6fd979f2865d82ecb73a'
           git diff --exit-code $baseline HEAD -- cassini skevro
-          if ($LASTEXITCODE -ne 0) { throw "The source does not match the 4fcfe72 application candidate." }
+          if ($LASTEXITCODE -ne 0) { throw "The source does not match the 3ac7e56 application candidate." }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne 'skevro-v0.0.1') {
             throw "The acceptance tag must be skevro-v0.0.1."
           }
@@ -60,7 +60,7 @@ jobs:
 
       - name: Run Windows desktop, model, packaging and recovery tests
         run: |
-          python -m pytest -q -rs tests/test_skevro.py tests/test_skevro_sprint.py tests/test_skevro_packaging.py tests/test_skevro_installer.py tests/test_local_model_manager.py tests/test_windows_platform.py tests/test_windows_startup_hardening.py tests/test_windows_acceptance_campaign.py tests/test_windows_recovery_drill.py
+          python -m pytest -q -rs tests/test_skevro.py tests/test_skevro_sprint.py tests/test_skevro_packaging.py tests/test_skevro_installer.py tests/test_live_inference_repair.py tests/test_local_model_manager.py tests/test_windows_platform.py tests/test_windows_startup_hardening.py tests/test_windows_acceptance_campaign.py tests/test_windows_recovery_drill.py
 
       - name: Install verified Inno Setup 6.4.3
         run: |
