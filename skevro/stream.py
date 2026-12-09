@@ -1,10 +1,12 @@
 """Progressive final-answer text for a selected, keyless Ollama runtime."""
 import ipaddress
+import io
 import json
-import socket
 from contextvars import ContextVar
-from http.client import HTTPConnection, HTTPException, IncompleteRead
+from http.client import HTTPConnection, HTTPException, HTTPResponse, IncompleteRead
+from select import select
 from threading import Event, Lock
+from time import monotonic
 from urllib.parse import urlsplit
 
 from cassini.contracts import ProviderError
@@ -20,16 +22,9 @@ class Stream:
         self.enabled = Event()
         self.lock = Lock()
         self.pending = []
-        self.socket = None
 
     def stop(self):
         self.stopped.set()
-        with self.lock:
-            if self.socket:
-                try:
-                    self.socket.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
 
     def check(self):
         if self.stopped.is_set():
@@ -61,12 +56,8 @@ class Stream:
         if target.scheme != "http" or not ipaddress.ip_address(target.hostname or "").is_loopback:
             raise ProviderError("Streaming requires a loopback server.", retryable=False)
         connection = HTTPConnection(target.hostname, target.port, timeout=timeout)
+        connection.response_class = lambda sock, **args: HTTPResponse(_Reader(sock, self, timeout), **args)
         try:
-            connection.connect()
-            with self.lock:
-                # HTTPConnection closes its handle when the response owns the stream.
-                self.socket = connection.sock.dup()
-            self.check()
             connection.request("POST", target.path, body=json.dumps(payload).encode(), headers=dict(headers))
             with connection.getresponse() as response:
                 meta = {key.lower(): value for key, value in response.getheaders()}
@@ -77,10 +68,6 @@ class Stream:
             self.check()
             raise
         finally:
-            with self.lock:
-                if self.socket:
-                    self.socket.close()
-                    self.socket = None
             connection.close()
 
     def read_body(self, response, meta: dict) -> bytes:
@@ -117,6 +104,40 @@ class Stream:
                 reason = finish
             if counts:
                 usage = counts
+
+
+class _Reader(io.RawIOBase):
+    """An HTTP response reader that checks cancellation while the peer is silent."""
+
+    def __init__(self, sock, stream: Stream, timeout: float):
+        super().__init__()
+        self.socket = sock.dup()
+        self.socket.setblocking(False)
+        self.stream, self.timeout = stream, timeout
+
+    def makefile(self, _mode):
+        return io.BufferedReader(self)
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        deadline = monotonic() + self.timeout
+        while True:
+            self.stream.check()
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Ollama did not send data.")
+            if select((self.socket,), (), (), min(.1, remaining))[0]:
+                try:
+                    return self.socket.recv_into(buffer)
+                except BlockingIOError:
+                    continue
+
+    def close(self):
+        if not self.closed:
+            self.socket.close()
+        super().close()
 
 
 def _event(encoded: bytes) -> tuple[str, str | None, dict]:
