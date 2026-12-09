@@ -56,8 +56,21 @@ class Dock:
 
     def toggle(self):
         self.motion.cancel()
+        self.remember()
+        self._toggle_now()
+        if self.visible and self.location == "bottom" and not self.app.preferences["reduced"]:
+            self.app.after(1, self._animate_open, self.pane)
+
+    def _animate_open(self, pane):
+        if self.pane is pane and self.visible:
+            self.restore()
+            end = pane.sashpos(0)
+            start = pane.winfo_height()
+            self.motion.play(160, lambda progress: pane.sashpos(0, round(end+(start-end)*(1-progress)**3)))
+
+    def _toggle_now(self):
+        self.motion.cancel()
         if self.visible:
-            self.remember()
             self.pane.forget(self.console)
         else:
             self.pane.add(self.console, weight=1)

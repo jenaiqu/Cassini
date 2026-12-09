@@ -20,9 +20,9 @@ from skevro.core import DesktopCore
 from skevro.docking import Dock
 from skevro.session import AlreadyOpen, WORKSPACES, load_layout, save_layout, single_instance, window_geometry
 from skevro.motion import Motion
-from skevro.shell import footer, header, navigation, open_workspace
+from skevro.shell import command_palette, footer, header, navigation, open_workspace
 from skevro.updates import UpdateError
-from skevro.widgets import BLACK, button, theme
+from skevro.widgets import theme
 
 
 class Application:
@@ -73,7 +73,7 @@ class Application:
         self.dock = Dock(self.root, self, self.preferences)
         self.console = Console(self.dock.console, self, self.preferences["tab"])
         navigation(self, self.dock.body)
-        self.workspace = ttk.Frame(self.dock.body, padding=(12, 8))
+        self.workspace = ttk.Frame(self.dock.body, padding=(15, 10))
         self.workspace.pack(fill="both", expand=True)
 
     def navigate(self, name):
@@ -92,19 +92,8 @@ class Application:
         self.systems.status()
 
     def palette(self):
-        if not self.ready:
-            return
-        window = tk.Toplevel(self.root, bg=BLACK)
-        window.title("SKEVRO commands")
-        window.transient(self.root)
-        window.bind("<Escape>", lambda _: window.destroy())
-        panel = ttk.Frame(window, padding=15)
-        panel.pack(fill="both", expand=True)
-        for index, name in enumerate(WORKSPACES):
-            item = button(panel, name, lambda target=name: (self.navigate(target), window.destroy()))
-            if index == 0:
-                item.focus_set()
-        button(panel, "Toggle console", lambda: (self.toggle_console(), window.destroy()))
+        if self.ready:
+            command_palette(self)
 
     @property
     def console_visible(self):

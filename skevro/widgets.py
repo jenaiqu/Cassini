@@ -3,8 +3,8 @@ import json
 import tkinter as tk
 from tkinter import font, ttk
 
-BLACK, PANEL, RAISED = "#111217", "#181B24", "#202532"
-WHITE, MUTED, LINE = "#E5E8EF", "#9AA3B4", "#2B3140"
+BLACK, PANEL, RAISED = "#0C0E12", "#11151C", "#191E28"
+WHITE, MUTED, LINE = "#E4E8F0", "#9AA3B4", "#252B36"
 ACCENT, FOCUS, SELECT = "#C5B7FA", "#CFF2F7", "#33304A"
 COPPER, AQUA, GREEN, AMBER, ROSE = "#F4AB86", "#92DDE8", "#95E0BB", "#F4CF89", "#FF9DAD"
 MONO = "SkevroMono"
@@ -14,7 +14,7 @@ BODY = "SkevroBody"
 def theme(root, compact: bool = False) -> None:
     root.configure(bg=BLACK)
     windowing = root.tk.call("tk", "windowingsystem")
-    mono, body = ("Consolas", "Segoe UI") if windowing == "win32" else ("Courier", "Helvetica")
+    mono, body = ("Consolas", "Segoe UI") if windowing == "win32" else ("DejaVu Sans Mono", "DejaVu Sans")
     for name, family, size, weight in ((BODY, body, 10, "normal"), (MONO, mono, 10, "normal"),
                                        ("SkevroTitle", body, 19, "bold"), ("SkevroBrand", mono, 13, "bold")):
         root.tk.call("font", "configure" if name in font.names(root) else "create", name,
@@ -30,29 +30,39 @@ def theme(root, compact: bool = False) -> None:
     style.configure("Status.TLabel", background=RAISED, foreground=ACCENT, padding=(9, 4))
     for name, color in (("Ready", GREEN), ("Warning", AMBER), ("Error", ROSE)):
         style.configure(f"{name}.Status.TLabel", foreground=color)
+    workstation_styles(style, root, compact)
+
+
+def workstation_styles(style, root, compact):
+    style.configure("Chrome.TFrame", background=PANEL)
+    style.configure("Chrome.TLabel", background=PANEL, foreground=MUTED)
     style.configure("Rail.TFrame", background=PANEL)
     style.configure("Rail.TLabel", background=PANEL, foreground=MUTED)
-    style.configure("Nav.TButton", background=BLACK, padding=(11, 6))
-    style.configure("Active.Nav.TButton", background=SELECT, foreground=FOCUS, padding=(11, 6))
+    style.configure("Nav.TButton", background=PANEL, padding=(7, 6), anchor="w", borderwidth=0)
+    style.configure("Active.Nav.TButton", background=SELECT, foreground=FOCUS, padding=(7, 6), anchor="w", borderwidth=0)
     style.map("Active.Nav.TButton", background=[("active", SELECT), ("focus", SELECT)])
     style.configure("Work.TPanedwindow", background=LINE, sashwidth=5)
     style.configure("Title.TLabel", font="SkevroTitle")
-    style.configure("Brand.TLabel", font="SkevroBrand", foreground=COPPER)
+    style.configure("Brand.TLabel", font="SkevroBrand", foreground=COPPER, background=PANEL)
     style.configure("Treeview", rowheight=font.nametofont(BODY, root).metrics("linespace") + (6 if compact else 10))
     style.map("Treeview", background=[("selected", SELECT)], foreground=[("selected", WHITE)])
-    style.configure("Vertical.TScrollbar", background=RAISED, troughcolor=BLACK, arrowcolor=WHITE)
+    style.layout("Quiet.Vertical.TScrollbar", [("Vertical.Scrollbar.trough", {"sticky": "ns", "children": [
+        ("Vertical.Scrollbar.thumb", {"unit": "1", "sticky": "nswe"})]})])
+    style.configure("Quiet.Vertical.TScrollbar", background="#394358", troughcolor=BLACK, borderwidth=0,
+                    arrowsize=10, lightcolor="#394358", darkcolor="#394358")
+    style.map("Quiet.Vertical.TScrollbar", background=[("active", "#64748C")])
     style.configure("TNotebook.Tab", padding=(10, 5))
     style.map("TNotebook.Tab", background=[("selected", SELECT)])
     style.map("TCombobox", fieldbackground=[("readonly", PANEL)], foreground=[("readonly", WHITE)])
 
 
-def text_box(parent, *, height=8) -> tk.Text:
+def text_box(parent, *, height=8, technical=True, framed=True) -> tk.Text:
     frame = ttk.Frame(parent)
     frame.pack(fill="both", expand=True)
     widget = tk.Text(frame, bg=BLACK, fg=WHITE, insertbackground=WHITE, selectbackground=SELECT,
-                     relief="flat", highlightthickness=1, highlightbackground=LINE, font=MONO,
+                     relief="flat", highlightthickness=int(framed), highlightbackground=LINE, font=MONO if technical else BODY,
                      height=height, wrap="word", padx=12, pady=10, undo=False)
-    scroll = ttk.Scrollbar(frame, command=widget.yview)
+    scroll = ttk.Scrollbar(frame, command=widget.yview, style="Quiet.Vertical.TScrollbar")
     widget.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right", fill="y")
     widget.pack(side="left", fill="both", expand=True)
@@ -114,7 +124,7 @@ def table(parent, columns) -> ttk.Treeview:
     for key, label, width in columns:
         tree.heading(key, text=label)
         tree.column(key, width=width, minwidth=60)
-    scroll = ttk.Scrollbar(frame, command=tree.yview)
+    scroll = ttk.Scrollbar(frame, command=tree.yview, style="Quiet.Vertical.TScrollbar")
     tree.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right", fill="y")
     tree.pack(side="left", fill="both", expand=True)

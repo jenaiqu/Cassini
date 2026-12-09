@@ -4,7 +4,7 @@ import tkinter as tk
 from collections import deque
 
 from skevro.motion import Motion
-from skevro.widgets import ACCENT, AQUA, COPPER, MUTED, RAISED, text_box
+from skevro.widgets import ACCENT, AQUA, COPPER, MONO, MUTED, RAISED, text_box
 
 PAGE_CHARS = 600_000
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\r\n]*)\r?\n", re.MULTILINE)
@@ -29,7 +29,7 @@ def blocks(text: str):
 
 class Transcript:
     def __init__(self, parent):
-        self.view = text_box(parent)
+        self.view = text_box(parent, technical=False, framed=False)
         self.messages = deque()
         self.content = {}
         self.total = 0
@@ -37,10 +37,10 @@ class Transcript:
         self.placeholder = True
         self.animation = None
         self.copy_menu = tk.Menu(self.view, tearoff=False)
-        self.view.tag_configure("speaker", spacing1=12, spacing3=5)
-        self.view.tag_configure("code", background=RAISED, lmargin1=9, lmargin2=9)
+        self.view.tag_configure("speaker", spacing1=11, spacing3=5, font=MONO)
+        self.view.tag_configure("code", background=RAISED, lmargin1=10, lmargin2=10, font=MONO)
         self.view.tag_configure("heading", foreground=ACCENT, spacing1=4)
-        self.view.tag_configure("inline", background=RAISED)
+        self.view.tag_configure("inline", background=RAISED, font=MONO)
         self.view.tag_configure("math", foreground=AQUA)
         self.view.tag_configure("bullet", foreground=COPPER)
         self.view.tag_configure("notice", foreground=MUTED)
