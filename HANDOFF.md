@@ -1,42 +1,37 @@
 ## Done
 
-- `bd2fa0f` packaged the approved SKEVRO archer. The startup display uses all 88 columns and 44 rows and scales its glyphs as the window resizes. Reduced motion and Skip show the approved final pose. On fast starts the workspace takes over as soon as the Core is ready.
-- The header and native window use an archer mark. Windows Setup, the installed executable and its shortcuts use a seven-size icon derived from the approved archer.
-- `7652382` pinned the Windows 0.0.3 test build to this candidate. Windows Server 2022 built and tested the installer and verified startup assets in the installed bundle.
-- The offline preview tool now reads the same assets and timing as the desktop.
+- `3b4232f` starts the archer animation once the splash is visible. Normal startup plays all 15 frames with a combined hold of 1.64 seconds. Core and provider checks start concurrently. The workspace opens after the animation and the required Core checks both finish.
+- Code excerpts appear progressively in a fixed upper-right panel. A separate lower panel shows live startup checks. Early Core completion, slow Core completion, reduced motion and close during playback were exercised with a disposable X11 profile.
+- `6979933` pinned the Windows 0.0.4 test installer to this application revision.
 
-The downloaded `SKEVRO-0.0.3-Setup.exe` matched the artifact's SHA-256 manifest.
+Windows Server 2022 built, installed and uninstalled the test installer and checked the packaged Core and profile preservation. The downloaded executable matched SHA-256 `6c4407caa4a8d2d8e730972e9c613d2bf2e7326513e03598f956af8eb8ae71f0`.
 
-```text
-0aae54863e2bfab023fa42211d65fc0debebb5f8a1d597ca111649305757ce57
-```
-
-[Windows installer](https://github.com/jenaiqu/Cassini/actions/runs/48223492318/artifacts/16247046052) · [Build logs](https://github.com/jenaiqu/Cassini/actions/runs/48223492318) · [Desktop instructions](docs/SKEVRO_DESKTOP.md#ascii-archer-identity)
+[Installer artifact](https://github.com/jenaiqu/Cassini/actions/runs/48224398300/artifacts/16245874460) · [Build results](https://github.com/jenaiqu/Cassini/actions/runs/48224398300)
 
 ## Blocked
 
-Native Windows 10 and 11 client startup visuals, shortcut appearance, upgrades and live-model inference still require a workstation test. The Windows installer is unsigned.
+Native Windows 10 and 11 client visuals, upgrades and live-model inference still need a workstation test. The Windows acceptance installer is unsigned.
 
 ## Test result
 
-Linux X11 full regression
+Linux X11 full suite
 
 ```text
-846 passed, 6 skipped in 48.27s
+846 passed, 6 skipped in 53.90s
 ```
 
-Windows Server 2022 targeted regression
+Windows Server 2022 targeted suite
 
 ```text
-77 passed, 5 skipped in 42.88s
+77 passed, 5 skipped in 51.15s
 ```
 
-Local startup checks verified exact preservation of the approved text, composition at two window sizes, Skip, the reduced-motion first frame, the live startup log and header icon. Ruff, size checks, compilation, workflow lint and frozen-file comparisons passed. Existing tests and specs are unchanged. The Windows runner verified bundled assets, installer metadata, installation, shortcut targets, bundled Core, uninstall and profile preservation.
+A normal X11 launch with a ready Core displayed every pose and restored the workspace in 1.80 seconds. The offline preview played all phases on a mobile-size viewport. Ruff, size checks, compilation, workflow lint and frozen-file comparisons passed. Existing tests and specs are unchanged.
 
 ## Deviations
 
-The smallest Windows icons use a tonal silhouette. The desktop startup artwork retains every glyph and displays a bounded 1.64-second animation concurrently with the Core. A fast workspace launch can end the animation early.
+Normal startup now intentionally waits for the full display. The **Reduce motion** setting remains available and shows the final pose without the animation wait. Required Core failures remain visible with a Retry action.
 
 ## Questions
 
-Validate the branded installer and startup visuals on the target Windows client using the existing clean-machine checklist.
+Use the current installer for Windows client acceptance when ready.
