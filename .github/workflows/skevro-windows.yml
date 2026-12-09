@@ -40,9 +40,9 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $revision -cne $expected) {
             throw "Checkout does not match the selected run commit."
           }
-          $baseline = '31bb07ef7526a96bd872bdd4cbea3a00c9dfda9a'
+          $baseline = '1cbbae6d8c0d895291e3f6abec6e98ad48214e5d'
           git diff --exit-code $baseline HEAD -- cassini skevro packaging/windows tools/skevro_archer_preview.py pyproject.toml
-          if ($LASTEXITCODE -ne 0) { throw "The source does not match the 31bb07e application candidate." }
+          if ($LASTEXITCODE -ne 0) { throw "The source does not match the 1cbbae6 application candidate." }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne 'skevro-v0.0.6') {
             throw "The acceptance tag must be skevro-v0.0.6."
           }
