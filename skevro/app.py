@@ -214,8 +214,12 @@ class Application:
                 and self.root.state() == "normal"):
             scope, owner = self.event_scope
             after = self.events_seen.get(scope, 0)
-            self.run("Read audit events", lambda: self.core.events(scope, owner=owner, after=after),
-                     lambda events: self.record_events(scope, events), quiet=True, failure=lambda _: None)
+            def received(events):
+                self.record_events(scope, events)
+                self.after(150 if len(events) == 25 else 4500, self._watch)
+            if self.run("Read audit events", lambda: self.core.events(scope, owner=owner, after=after), received,
+                        quiet=True, failure=lambda _: self.after(4500, self._watch)):
+                return
         self.after(4500, self._watch)
 
     def record_events(self, scope, events, *, history=False):

@@ -38,6 +38,7 @@ def workstation_styles(style, root, compact):
     style.configure("Chrome.TLabel", background=PANEL, foreground=MUTED)
     style.configure("Rail.TFrame", background=PANEL)
     style.configure("Rail.TLabel", background=PANEL, foreground=MUTED)
+    style.configure("Rail.Heading.TLabel", background=PANEL, foreground=ACCENT)
     style.configure("Nav.TButton", background=PANEL, padding=(7, 6), anchor="w", borderwidth=0)
     style.configure("Active.Nav.TButton", background=SELECT, foreground=FOCUS, padding=(7, 6), anchor="w", borderwidth=0)
     style.map("Active.Nav.TButton", background=[("active", SELECT), ("focus", SELECT)])

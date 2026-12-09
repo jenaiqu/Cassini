@@ -28,3 +28,27 @@ def model_summary(result: dict) -> dict:
                 loaded=loaded if type(loaded) is bool else None,
                 configuration_error=result.get("state") == "configuration_error"
                 or bool(result.get("legacy_configuration_error")))
+
+
+def entry_metadata(tab: str, text: str) -> tuple[str, str]:
+    """Classify text emitted by known desktop call sites without copying private payloads."""
+    if tab == "Code":
+        return "Reference", "Info"
+    if tab == "Terminal":
+        return "Command", "Info"
+    lower = text.casefold()
+    if tab == "Events":
+        category = "Operations" if "· core audit #" in lower else "Desktop"
+        # The audit formatter emits the kind before an optional short job ID.
+        kind = lower.split("  job ", 1)[0].rsplit("  ", 1)[-1]
+        if kind in ("failed", "storage_failure", "validation_failure") or lower.endswith(" failed"):
+            return category, "Error"
+        if kind in ("awaiting_approval", "recovery_required", "storage_contention", "interrupted") or (
+                lower.endswith(" reported an issue")):
+            return category, "Warning"
+        return category, "Info"
+    if "failed  " in lower or lower.startswith("failed "):
+        return "Diagnostics", "Error"
+    if "degraded " in lower or '"persistence_error": true' in lower:
+        return "Diagnostics", "Warning"
+    return "Diagnostics", "Info"

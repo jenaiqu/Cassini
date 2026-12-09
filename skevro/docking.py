@@ -24,7 +24,7 @@ class Dock:
         self.pane.add(self.body, weight=4)
         if self.visible:
             self.pane.add(self.console, weight=1)
-            self.app.after(0, self.restore)
+            self.app.after(18, self.restore)
 
     def restore(self):
         if not self.visible:
@@ -34,7 +34,8 @@ class Dock:
             return
         span = self.pane.winfo_height() if self.location == "bottom" else self.pane.winfo_width()
         preferred = self.preferences["split" if self.location == "bottom" else "right_split"]
-        self.pane.sashpos(0, min(preferred, max(220, span - 110)))
+        minimum = 145 if self.location == "bottom" else 250
+        self.pane.sashpos(0, min(preferred, max(220, span - minimum)))
 
     def remember(self):
         if self.visible and not self.maximized and self.pane.sashpos(0) >= 220:
@@ -59,10 +60,10 @@ class Dock:
         self.remember()
         self._toggle_now()
         if self.visible and self.location == "bottom" and not self.app.preferences["reduced"]:
-            self.app.after(1, self._animate_open, self.pane)
+            self.app.after(25, self._animate_open, self.pane)
 
     def _animate_open(self, pane):
-        if self.pane is pane and self.visible:
+        if self.pane is pane and self.visible and not self.maximized:
             self.restore()
             end = pane.sashpos(0)
             start = pane.winfo_height()
@@ -74,7 +75,7 @@ class Dock:
             self.pane.forget(self.console)
         else:
             self.pane.add(self.console, weight=1)
-            self.app.after(0, self.restore)
+            self.app.after(18, self.restore)
         self.visible = not self.visible
 
     def maximize(self):

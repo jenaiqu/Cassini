@@ -58,8 +58,9 @@ class Transcript:
         self.total = 0
         self.placeholder = True
         for turn in rows:
-            self.add("You", turn["request"])
-            self.add("Quasar", turn["reply"] if turn["reply"] is not None else f"[{turn['status']}]")
+            self._insert("You", turn["request"])
+            self._insert("Quasar", turn["reply"] if turn["reply"] is not None else f"[{turn['status']}]")
+            self._trim()
         self.latest()
         self.view.configure(state="disabled")
 
@@ -74,6 +75,14 @@ class Transcript:
         at_end = view.yview()[1] >= .999 and not view.tag_ranges("sel")
         view.mark_set("reading", view.index("@0,0"))
         view.configure(state="normal")
+        self._insert(speaker, text)
+        self._trim()
+        view.configure(state="disabled")
+        self.latest() if at_end else view.yview("reading")
+        view.mark_unset("reading")
+
+    def _insert(self, speaker: str, text: str) -> None:
+        view = self.view
         if self.placeholder:
             view.delete("1.0", "end")
             self.placeholder = False
@@ -97,10 +106,6 @@ class Transcript:
         view.insert("end", "\n\n", tag)
         self.messages.append((tag, len(text), keys))
         self.total += len(text)
-        self._trim()
-        view.configure(state="disabled")
-        self.latest() if at_end else view.yview("reading")
-        view.mark_unset("reading")
 
     def _body(self, value, tag):
         pos = 0

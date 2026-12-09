@@ -57,6 +57,8 @@ class Boot:
         self.animate(len(FRAMES) - 1 if self.app.preferences["reduced"] else 0)
 
     def animate(self, index: int) -> None:
+        if not self.panel.winfo_exists() or self.app.closing:
+            return
         if index == len(FRAMES):
             self.visual_done = True
             self.reveal()
@@ -109,10 +111,13 @@ class Boot:
         self.reveal()
 
     def reveal(self):
-        if not self.visual_done or self.startup is None or self.app.closing:
+        if self.startup is None or self.app.closing:
+            return
+        if self.app.preferences["full_intro"] and not self.visual_done:
             return
         result, selected = self.startup
         self.startup = None
+        self.archer.frame("draw", 100)
         self.app._started(result)
         self._emit("Ready", f"{self.app.space} workspace restored")
         if selected:

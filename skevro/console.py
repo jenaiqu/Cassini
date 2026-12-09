@@ -1,9 +1,12 @@
 """Bounded technical console with explicit event and historical replay sources."""
 from collections import deque
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, messagebox, ttk
+from pathlib import Path
 
-from skevro.widgets import button, show, text_box
+from skevro.activity import entry_metadata
+from skevro.motion import Motion
+from skevro.widgets import AMBER, AQUA, MUTED, ROSE, button, text_box
 
 # Reviewed public source excerpts from runtime_context.py and op_contracts.py.
 REPLAY = (
@@ -26,23 +29,46 @@ class Console:
         self.snapshot = None
         self.render_pending = False
         self.buffers = {name: deque(maxlen=140) for name in ("Events", "Code", "Terminal", "Diagnostics")}
-        controls = ttk.Frame(parent)
-        controls.pack(fill="x")
-        self.pause_button = button(controls, "Pause", self.pause)
-        button(controls, "Copy", self.copy)
-        button(controls, "Latest", self.render)
-        button(controls, "Hide", self.app.toggle_console, "right")
-        button(controls, "Dock", self.app.move_console, "right")
-        ttk.Label(controls, text="Filter").pack(side="left", padx=(9, 4))
-        self.search = tk.StringVar()
-        self.search.trace_add("write", lambda *_: self.render())
-        ttk.Entry(controls, textvariable=self.search, width=12).pack(side="left")
+        self._controls(parent)
+        self.motion = Motion(app.after, lambda: app.preferences["reduced"])
         self.tabs = ttk.Notebook(parent)
         self.tabs.pack(fill="both", expand=True)
         self.views = {name: self._tab(name) for name in self.buffers}
         self.tabs.select(list(self.views).index(initial))
         self.tabs.bind("<<NotebookTabChanged>>", self._tab_changed)
         self.buffers["Code"].extend(REPLAY)
+        self.visible = {}
+        self.render()
+
+    def _controls(self, parent):
+        controls = ttk.Frame(parent)
+        controls.pack(fill="x")
+        self.pause_button = button(controls, "Pause", self.pause)
+        button(controls, "Latest", self.render)
+        menu_button = ttk.Menubutton(controls, text="Options")
+        menu_button.pack(side="right", padx=(3, 0))
+        menu = tk.Menu(menu_button, tearoff=False)
+        for label, action in (("Details", self.details), ("Copy", self.copy), ("Export visible log", self.export),
+                              ("Move console", self.app.move_console), ("Hide console", self.app.toggle_console)):
+            menu.add_command(label=label, command=action)
+        menu_button.configure(menu=menu)
+        filters = ttk.Frame(parent)
+        filters.pack(fill="x", pady=(4, 0))
+        self.search = tk.StringVar()
+        self.search.trace_add("write", lambda *_: self.render())
+        self.category = ttk.Combobox(filters, values=("All sources", "Desktop", "Operations", "Diagnostics",
+                                                      "Reference", "Command"), state="readonly", width=12)
+        self.category.current(0)
+        self.category.pack(side="left", padx=(0, 4))
+        self.severity = ttk.Combobox(filters, values=("All levels", "Info", "Warning", "Error"),
+                                     state="readonly", width=10)
+        self.severity.current(0)
+        self.severity.pack(side="left", padx=(0, 4))
+        for control in (self.category, self.severity):
+            control.bind("<<ComboboxSelected>>", lambda _: self.render())
+        ttk.Label(filters, text="Search").pack(side="left", padx=(0, 5))
+        ttk.Entry(filters, textvariable=self.search, width=11).pack(side="left", fill="x", expand=True)
+
 
     def _tab(self, name):
         panel = ttk.Frame(self.tabs, padding=(0, 4))
@@ -55,7 +81,11 @@ class Console:
             action.set(verbs[0])
             action.pack(side="left", padx=(0, 5))
             button(toolbar, "Run", lambda: self.app.terminal(action.get()))
-        return text_box(panel, height=6)
+        view = text_box(panel, height=6, framed=False)
+        for level, color in (("Info", MUTED), ("Warning", AMBER), ("Error", ROSE), ("Arrival", AQUA)):
+            view.tag_configure(level, foreground=color)
+        view.bind("<Double-Button-1>", lambda event: self.details(view.index(f"@{event.x},{event.y}")))
+        return view
 
     def current(self):
         return self.tabs.tab(self.tabs.select(), "text")
@@ -74,15 +104,57 @@ class Console:
         self.render_pending = False
         view = self.views[self.current()]
         if not self.paused and view.yview()[1] >= .999 and not view.tag_ranges("sel"):
-            self.render()
+            self.render(arrival=True)
 
-    def render(self):
+    def render(self, *, arrival=False):
+        self.motion.cancel()
         name = self.current()
         query = self.search.get().casefold()
-        prefix = "Reference source excerpts\n\n" if name == "Code" else ""
-        visible = self.snapshot if self.paused else self.buffers
-        show(self.views[name], prefix + "\n".join(line for line in visible[name] if query in line.casefold()))
-        self.views[name].see("end")
+        view = self.views[name]
+        source, severity = self.category.get(), self.severity.get()
+        records = self.snapshot if self.paused else self.buffers
+        view.configure(state="normal")
+        view.delete("1.0", "end")
+        if name == "Code":
+            view.insert("end", "Reference source excerpts\n\n", "Info")
+        visible = {}
+        for line in records[name]:
+            category, level = entry_metadata(name, line)
+            if (query in line.casefold() and source in ("All sources", category)
+                    and severity in ("All levels", level)):
+                index = view.index("end-1c")
+                visible[int(index.split(".")[0])] = (category, level, line)
+                view.insert("end", line + "\n", level)
+        view.configure(state="disabled")
+        view.see("end")
+        self.visible[name] = visible
+        if arrival and visible:
+            row = max(visible)
+            if visible[row][1] == "Info":
+                self.motion.play(140, lambda fraction: self.highlight(view, row, fraction))
+
+    def highlight(self, view, line, fraction):
+        view.tag_remove("Arrival", "1.0", "end")
+        if fraction < .65:
+            view.tag_add("Arrival", f"{line}.0", f"{line}.end")
+
+    def details(self, index=None):
+        name = self.current()
+        view = self.views[name]
+        line = int(view.index(index or "insert").split(".")[0])
+        selected = next((entry for row, entry in reversed(self.visible.get(name, {}).items()) if row <= line), None)
+        if selected:
+            category, level, text = selected
+            messagebox.showinfo("Activity details", f"{category} • {level}\n\n{text}", parent=self.app.root)
+
+    def export(self):
+        path = filedialog.asksaveasfilename(parent=self.app.root, defaultextension=".txt",
+                                            filetypes=[("Text log", "*.txt")])
+        if path:
+            try:
+                Path(path).write_text(self.views[self.current()].get("1.0", "end-1c"), encoding="utf-8")
+            except OSError:
+                self.app.alert("Could not save the visible activity log.")
 
     def pause(self):
         self.paused = not self.paused

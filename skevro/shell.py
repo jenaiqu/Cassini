@@ -86,4 +86,3 @@ def command_palette(self):
     for label, target in (("Core layout", "Core"), ("Engineering layout", "Operations"),
                           ("Research layout", "Knowledge")):
         button(panel, label, lambda name=target: (self.preset(name), window.destroy()))
-

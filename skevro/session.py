@@ -104,6 +104,7 @@ def checked_layout(value: dict) -> dict:
                     r"[0-9a-f]{32}", conversation) else None,
                 compact=value.get("compact") is True, reduced=value.get("reduced") is True,
                 remember_draft=value.get("remember_draft") is True,
+                full_intro=value.get("full_intro") is True,
                 console=value.get("console") is not False, onboarded=value.get("onboarded") is True)
 
 
