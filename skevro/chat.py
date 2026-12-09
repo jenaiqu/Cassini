@@ -135,7 +135,7 @@ def _open_history(app, key, transcript, display, refresh, restoring):
 
     def failed(message):
         if restoring:
-            app.console.append("Diagnostics", f"FAILED  Saved conversation restoration: {message}")
+            app.console.append("Diagnostics", "FAILED  Saved conversation restoration. Re-open it from History.")
         transcript.empty("Could not open the conversation. Re-select it from the conversation list.")
         refresh()
 

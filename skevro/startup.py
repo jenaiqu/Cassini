@@ -31,7 +31,7 @@ def initialize(backend, emit, start_probe=None) -> tuple[dict, dict | None]:
     if selected is None:
         emit("Skipped", "No managed model selected" if not legacy else "Legacy routing will be checked on first request")
     else:
-        emit("Ready", f"Selected model: {selected['model']}")
+        emit("Ready", "Selected managed model configuration validated")
         route = effective_config(None, selected)
         provider = next(iter(route.providers.values()))
         configured_provider(provider, None)

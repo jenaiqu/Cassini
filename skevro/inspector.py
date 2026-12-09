@@ -40,9 +40,15 @@ class Inspector:
         self.note("Request failed" if result["error"] else "Response received")
         response = result.get("response") or {}
         usage = response.get("usage")
+        lines = []
         if usage:
-            self.metrics.configure(text=f"{usage['prompt_tokens']} prompt tokens\n"
-                                        f"{usage['completion_tokens']} generated tokens")
+            lines.extend((f"{usage['prompt_tokens']} prompt tokens", f"{usage['completion_tokens']} generated tokens"))
+        if context := result.get("context"):
+            lines.extend((f"{context['history_turns']} history turns",
+                          f"{context['memory_chars']} memory characters",
+                          f"{context['context_ms']:.0f} ms context preparation"))
+        if lines:
+            self.metrics.configure(text="\n".join(lines))
 
 
 def core_panes(app, parent):

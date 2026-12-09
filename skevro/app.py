@@ -20,7 +20,7 @@ from skevro.core import DesktopCore
 from skevro.docking import Dock
 from skevro.session import AlreadyOpen, WORKSPACES, load_layout, save_layout, single_instance, window_geometry
 from skevro.motion import Motion
-from skevro.shell import command_palette, footer, header, navigation, open_workspace
+from skevro.shell import callback_failed, command_palette, footer, header, navigation, open_workspace
 from skevro.updates import UpdateError
 from skevro.widgets import theme
 
@@ -51,6 +51,7 @@ class Application:
         root.minsize(850, 575)
         theme(root, self.preferences["compact"])
         root.protocol("WM_DELETE_WINDOW", self.close)
+        root.report_callback_exception = lambda *_: callback_failed(self)
         root.bind("<Control-k>", lambda _: self.palette())
         root.bind("<Control-grave>", lambda _: self.toggle_console())
         root.bind("<Control-Shift-M>", lambda _: self.maximize_console())

@@ -86,3 +86,13 @@ def command_palette(self):
     for label, target in (("Core layout", "Core"), ("Engineering layout", "Operations"),
                           ("Research layout", "Knowledge")):
         button(panel, label, lambda name=target: (self.preset(name), window.destroy()))
+
+
+def callback_failed(app):
+    if app.closing:
+        return
+    if app.ready:
+        app.status.configure(text="Interface action failed", style="Error.Status.TLabel")
+        app.console.append("Diagnostics", "FAILED  Desktop action. Switch workspaces or reopen SKEVRO.")
+    elif hasattr(app, "boot"):
+        app.boot.error("The startup interface failed. Close and reopen SKEVRO.")
