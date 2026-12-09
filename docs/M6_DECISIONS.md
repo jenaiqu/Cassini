@@ -55,3 +55,8 @@ Desktop startup checks reuse Quasar's local store and Model Manager configuratio
 ### Desktop delivery and live responses
 
 Desktop workspaces use the existing scoped operations service for explicit queue and cancel requests. The keyless managed Ollama desktop adapter can stream final-answer text through the original in-process Core routing and persistence. Partial output stays in the view and does not enter the conversation store. Authentication, paid-provider restrictions and operation approval continue to belong to the Core. Desktop releases reuse the per-user installer and profile. Update discovery occurs on explicit request and installation requires the official release digest, Windows signature and owner confirmation. [Desktop features](SKEVRO_DESKTOP.md#workstation-completion-in-005) · [Update channel](SKEVRO_UPDATES.md)
+
+
+### Workstation reconstruction in 0.0.6
+
+Retain Tk on the existing local Core boundary. Project and knowledge inspection use the existing scopes, and the console reports buffered records from the same audit store. Default startup reveals the workspace when required initialization is complete. The owner can still opt into the complete archer sequence at launch. The measured comparison and migration decision live in the workstation record. [0.0.6 workstation decision](SKEVRO_006.md)
