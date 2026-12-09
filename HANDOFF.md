@@ -1,39 +1,42 @@
 ## Done
 
-- `9bb826a` added the SKEVRO 0.0.5 workspace color accents, reduced-motion transitions, stationary reference console, focus restoration, formatted transcript details, and opt-in protected draft recovery. Core now streams final-answer text from keyless managed Ollama sessions and can stop that connection. Other providers keep completed-response delivery. Operations shows audited attempt state and timestamps and exposes confirmed queue and cancel actions through the existing scoped service.
-- `e553158` replaced cross-thread socket shutdown with portable, cancellable polling of the HTTP response. The first two Windows runs exposed the blocked read on ordinary close-delimited responses. The cancellation test remained intact.
-- `b567fad` pinned the restored Windows acceptance build. The update panel checks official GitHub Releases on request, checks size and SHA-256, requires a valid Authenticode signature, and exits the desktop before handing a verified installer to Windows Setup.
+- `a2461d4` established the 0.0.5 baseline and recorded the Tk decision and capability map.
+- `1f6f60f` rebuilt the native shell, navigation, dock styling, and transcript presentation.
+- `60c521f` added searchable conversation history, a wider transcript window, scoped inspector details, related project records, and on-demand resource sampling.
+- `bf2a6ea` added filtered Activity with details and export, batched transcript restoration, and an optional full archer intro. By default the workspace opens as soon as the required Core checks finish.
+- `31bb07e` added genuine context metrics and content-free UI error feedback. `1cbbae6` fixed the default Operations scope and Windows console auto-follow. `99b5b6a` pinned the Windows installer workflow to the reviewed app.
 
-[Publishing signed updates and recovering a previous version](docs/SKEVRO_UPDATES.md) · [Desktop behavior and performance](docs/SKEVRO_DESKTOP.md#workstation-completion-in-005)
+[Architecture, capability matrix, benchmarks and owner acceptance](docs/SKEVRO_006.md)
 
-The Windows Server 2022 runner installed 0.0.4 and upgraded it in place to 0.0.5. It verified shortcut targets, bundled dependencies, the packaged Core, uninstall and preservation of a disposable profile. The downloaded installer SHA-256 is `1bf6a02c12c3609d06d01edf2b6784a133db78a2f01eded015f3c82a453ce0dc`.
+Windows Server 2022 installed 0.0.5, upgraded in place to 0.0.6, checked shortcuts and the bundled Core, and verified uninstall and disposable-profile preservation. The downloaded installer matched SHA-256 `61be4ffedd76f6320cf0812bf607cc752426c27bee970f3c258fc171ff62cb78`.
 
-[Windows installer](https://github.com/jenaiqu/Cassini/actions/runs/48226819657/artifacts/16246909589) · [Build logs](https://github.com/jenaiqu/Cassini/actions/runs/48226819657)
+[Installer artifact](https://github.com/jenaiqu/Cassini/actions/runs/48321226011/artifacts/16294038790) · [Windows build logs](https://github.com/jenaiqu/Cassini/actions/runs/48321226011)
 
 ## Blocked
 
-No stable SKEVRO release or production code-signing certificate was available. In-app installation of a real signed release remains an owner acceptance item. The acceptance installer is unsigned. Windows 10 client visuals, mixed-DPI monitors, live Ollama generation, and recovery via an older installer remain unverified.
+Windows client visual acceptance, assistive technologies and mixed-monitor DPI, live Ollama workload and resource measurements, rollback on the target machine, and a real signed update remain unverified. A production signing identity and signed release are still needed. The test installer is unsigned.
 
 ## Test result
 
-Linux X11 full regression
+0.0.5 baseline and 0.0.6 full Linux X11 regression
 
 ```text
-854 passed, 6 skipped in 53.92s
+854 passed, 6 skipped in 54.03s
+859 passed, 6 skipped in 50.20s
 ```
 
 Windows Server 2022 targeted regression
 
 ```text
-85 passed, 5 skipped in 51.70s
+90 passed, 5 skipped in 44.97s
 ```
 
-A native X11 fixture verified intermediate provider output, final reply persistence, and cancellation without storing the partial response. The update checks covered digest mismatches, cleanup, unexpected redirects, signature refusal and a synthetic successful installer handoff. Ruff, file and function limits, compilation, workflow lint and frozen contract comparisons passed. The baseline and candidate both handled 2,000 fixture events in approximately 8 ms in the same Linux X11 test. Rendering the 150,801-character transcript took about 24 ms before and 27 ms after.
+The deterministic HTTP GUI check showed genuine progressive output, one committed final turn and no stored cancelled partial. Local screen checks opened Core and Operations and kept critical controls visible at the minimum window size. Ruff, size limits, compilation, workflow lint and frozen-file comparisons passed. Existing tests and specifications are unchanged.
 
 ## Deviations
 
-Windows enables system DPI awareness. Live streamed text is available for the supported managed Ollama configuration. The GUI does not issue grants, approve actions or launch automatic updates. Signature verification used deterministic fixtures where production credentials were unavailable.
+The new brief's startup latency requirement governs the default. **Play the full archer intro at launch** preserves the previous presentation on request. PySide6 was assessed and deferred because the demonstrated work fits Tk. This release continues to scope active streaming and cancellation to managed keyless Ollama. The full history browser remains bounded. Native Windows visuals and performance have separate acceptance gates.
 
 ## Questions
 
-Use the release guide to configure a trusted certificate, publish the first signed stable update, and complete the Windows workstation checklist.
+Run the Windows workstation checklist, including a true long-model reply and Windows display scaling, with the versioned test installer. Production update validation needs a separately approved signing identity.

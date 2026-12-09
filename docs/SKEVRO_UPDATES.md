@@ -2,9 +2,9 @@
 
 ## Update an installed copy
 
-Install SKEVRO 0.0.5 over 0.0.4 using the same destination. Windows Setup uses the same application ID and keeps the Quasar profile under `~/.quasar`. An uninstall is unnecessary.
+Install SKEVRO 0.0.6 over 0.0.5 using the same destination. Windows Setup uses the same application ID and keeps the Quasar profile under `~/.quasar`. An uninstall is unnecessary.
 
-Once 0.0.5 is installed, open **Systems → Updates → Check for updates**. SKEVRO queries the official GitHub Releases listing only when requested. A newer stable release shows its version, download size and release notes. **Download and verify** checks the package length and GitHub SHA-256 digest, then asks Windows to verify the Authenticode signature and expected SKEVRO version. On approval, SKEVRO saves the workspace, closes its Core session and opens Windows Setup. Follow the wizard using the existing location. No network check runs at startup.
+Once 0.0.6 is installed, open **Systems → Updates → Check for updates**. SKEVRO queries the official GitHub Releases listing only when requested. A newer stable release shows its version, download size and release notes. **Download and verify** checks the package length and GitHub SHA-256 digest, then asks Windows to verify the Authenticode signature and expected SKEVRO version. On approval, SKEVRO saves the workspace, closes its Core session and opens Windows Setup. Follow the wizard using the existing location. No network check runs at startup.
 
 Unsigned test builds remain downloadable from the [Actions build workflow](https://github.com/jenaiqu/Cassini/actions/workflows/skevro-windows.yml). They use the normal Windows Setup wizard and its standard protections. The in-app installer opens only after signature verification. Source and Linux runs can read release notes and open the official release page.
 
